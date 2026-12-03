@@ -29,7 +29,6 @@ const defaultUploadDir = uploadsRoot;
 // 不再把整个仓库根交给 express.static，避免 server/data、密钥、内部配置被读取。
 const ALLOWED_STATIC_FILES = new Set([
   'index.html',
-  'admin.html',
   'styles.css',
   'admin.css',
   'script.js',
@@ -53,6 +52,55 @@ const BLOCKED_PATH_PATTERNS = [
   /^\/node_modules(\/|$)/,
   /^\/coverage(\/|$)/
 ];
+
+// 读取指定 Cookie（仅用于 /admin 页面门禁）
+function readCookie(header, name) {
+  if (!header) return '';
+  const pairs = header.split(';');
+  for (const pair of pairs) {
+    const index = pair.indexOf('=');
+    if (index === -1) continue;
+    if (pair.slice(0, index).trim() === name) {
+      const value = pair.slice(index + 1).trim();
+      try {
+        return decodeURIComponent(value);
+      } catch (error) {
+        return value;
+      }
+    }
+  }
+  return '';
+}
+
+// 框架层（body-parser / multer）原始错误不直接回显，避免泄露解析器细节
+const FRAMEWORK_ERROR_TYPES = new Set([
+  'entity.parse.failed',
+  'entity.too.large',
+  'encoding.unsupported',
+  'charset.unsupported',
+  'request.aborted',
+  'request.size.invalid',
+  'parameters.too.many'
+]);
+const CLIENT_ERROR_MESSAGES = {
+  400: '请求参数不正确',
+  401: '未认证或登录已过期',
+  403: '没有权限',
+  404: '资源不存在',
+  405: '请求方法不允许',
+  409: '请求冲突，请稍后重试',
+  413: '请求体过大',
+  415: '不支持的请求类型',
+  429: '请求过于频繁'
+};
+
+function isRawFrameworkError(error) {
+  return Boolean(error) && (
+    error.name === 'MulterError' ||
+    error.name === 'SyntaxError' ||
+    (typeof error.type === 'string' && FRAMEWORK_ERROR_TYPES.has(error.type))
+  );
+}
 
 function createApp(options = {}) {
   const app = express();
@@ -129,7 +177,7 @@ function createApp(options = {}) {
   app.use('/api/cats', createCatsRouter(catService, auth, { statsLimiter: limiters.stats }));
   app.use('/api/upload', createUploadRouter(uploadDir, auth, { uploadLimiter: limiters.upload }));
   app.use('/api/admin', createAdminRouter(catService, commentService, userService, auth));
-  app.use('/api', createCommentsRouter(commentService, auth));
+  app.use('/api', createCommentsRouter(commentService, auth, { catService }));
   app.use('/uploads', express.static(uploadDir, {
     fallthrough: false,
     dotfiles: 'deny',
@@ -166,7 +214,14 @@ function createApp(options = {}) {
     staticHandler(req, res, next);
   });
 
+  // 管理页门禁：只向持有管理员登录 Cookie 的请求返回页面
   app.get('/admin', (req, res) => {
+    const token = readCookie(req.headers.cookie, 'admin_page');
+    const user = token ? userService.getUserByToken(token) : null;
+    if (!user || user.role !== 'admin') {
+      res.redirect(302, '/');
+      return;
+    }
     res.sendFile(path.join(staticDir, 'admin.html'));
   });
 
@@ -188,10 +243,17 @@ function createApp(options = {}) {
   });
 
   app.use((error, req, res, next) => {
-    const status = error.status || 500;
-    const message = status >= 500 ? '服务器错误' : error.message;
+    const status = Number(error.status) || Number(error.statusCode) || 500;
+    let message;
     if (status >= 500) {
       console.error(error);
+      message = '服务器错误';
+    } else if (typeof error.userMessage === 'string') {
+      message = error.userMessage;
+    } else if (isRawFrameworkError(error)) {
+      message = CLIENT_ERROR_MESSAGES[status] || '请求无效';
+    } else {
+      message = error.message || CLIENT_ERROR_MESSAGES[status] || '请求无效';
     }
     res.status(status).json({ success: false, message });
   });

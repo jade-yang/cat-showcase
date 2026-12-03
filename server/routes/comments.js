@@ -1,7 +1,8 @@
 const express = require('express');
 
-function createCommentsRouter(commentService, auth) {
+function createCommentsRouter(commentService, auth, options = {}) {
   const router = express.Router();
+  const catService = options.catService;
 
   // GET /api/cats/:catId/comments
   router.get('/cats/:catId/comments', (req, res) => {
@@ -20,6 +21,11 @@ function createCommentsRouter(commentService, auth) {
     if (content.trim().length > 300) {
       res.status(400).json({ success: false, message: '评论内容不能超过300字' });
       return;
+    }
+
+    // 评论必须对应真实存在的猫咪：先确认猫存在（不存在时抛出 404）
+    if (catService) {
+      catService.getById(req.params.catId);
     }
 
     const comment = commentService.create({

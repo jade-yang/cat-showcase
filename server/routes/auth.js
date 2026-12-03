@@ -1,5 +1,18 @@
 const express = require('express');
 
+// 管理页门禁 Cookie：仅管理员登录后下发，只作用于 /admin 页面，不参与 API 认证
+const ADMIN_PAGE_COOKIE = 'admin_page';
+
+function setAdminPageCookie(req, res, token, maxAgeMs) {
+  res.cookie(ADMIN_PAGE_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: Boolean(req.secure) || process.env.ENABLE_HSTS === '1',
+    path: '/admin',
+    maxAge: maxAgeMs
+  });
+}
+
 /**
  * @param {object} options
  * @param {Function} [options.registerLimiter] 注册限流（按 IP）
@@ -92,6 +105,9 @@ function createAuthRouter(userService, auth, options = {}) {
         if (loginAccountLimiter && loginAccountLimiter.reset) {
           loginAccountLimiter.reset(req);
         }
+        if (result.user && result.user.role === 'admin') {
+          setAdminPageCookie(req, res, result.token, userService.tokenTtlMs);
+        }
         res.json({ success: true, data: result });
       } catch (error) {
         if (error.status) {
@@ -110,6 +126,7 @@ function createAuthRouter(userService, auth, options = {}) {
 
   router.post('/logout', auth.required, (req, res) => {
     userService.removeToken(req.token);
+    res.clearCookie(ADMIN_PAGE_COOKIE, { path: '/admin' });
     res.json({ success: true, message: '已退出登录' });
   });
 

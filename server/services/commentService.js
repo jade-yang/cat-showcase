@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { withFileLock } = require('../utils/fileLock');
 
 class CommentService {
   constructor({ dataFile }) {
@@ -42,44 +43,50 @@ class CommentService {
   }
 
   create({ catId, userId, username, displayName, content }) {
-    const comments = this.readComments();
-    const now = new Date().toISOString();
-    const comment = {
-      id: this.generateId(),
-      catId,
-      userId,
-      username,
-      displayName,
-      content: content.trim().slice(0, 300),
-      createdAt: now,
-      updatedAt: now
-    };
-    comments.push(comment);
-    this.writeComments(comments);
-    return comment;
+    return withFileLock(this.dataFile, () => {
+      const comments = this.readComments();
+      const now = new Date().toISOString();
+      const comment = {
+        id: this.generateId(),
+        catId,
+        userId,
+        username,
+        displayName,
+        content: content.trim().slice(0, 300),
+        createdAt: now,
+        updatedAt: now
+      };
+      comments.push(comment);
+      this.writeComments(comments);
+      return comment;
+    });
   }
 
   delete(commentId, userId, userRole) {
-    const comments = this.readComments();
-    const index = comments.findIndex(c => c.id === commentId);
-    if (index === -1) {
-      const err = new Error('评论不存在');
-      err.status = 404;
-      throw err;
-    }
-    const comment = comments[index];
-    if (comment.userId !== userId && userRole !== 'admin') {
-      const err = new Error('只能删除自己的评论');
-      err.status = 403;
-      throw err;
-    }
-    comments.splice(index, 1);
-    this.writeComments(comments);
+    withFileLock(this.dataFile, () => {
+      const comments = this.readComments();
+      const index = comments.findIndex(c => c.id === commentId);
+      if (index === -1) {
+        const err = new Error('评论不存在');
+        err.status = 404;
+        throw err;
+      }
+      const comment = comments[index];
+      if (comment.userId !== userId && userRole !== 'admin') {
+        const err = new Error('只能删除自己的评论');
+        err.status = 403;
+        throw err;
+      }
+      comments.splice(index, 1);
+      this.writeComments(comments);
+    });
   }
 
   deleteByCatId(catId) {
-    const comments = this.readComments().filter(c => c.catId !== catId);
-    this.writeComments(comments);
+    withFileLock(this.dataFile, () => {
+      const comments = this.readComments().filter(c => c.catId !== catId);
+      this.writeComments(comments);
+    });
   }
 }
 

@@ -60,6 +60,7 @@ function createUploadRouter(uploadDir, auth, options = {}) {
         error.status = 400;
         if (error.code === 'LIMIT_FILE_SIZE') {
           error.message = `图片不能超过 ${MAX_FILE_SIZE / 1024 / 1024}MB`;
+          error.userMessage = error.message;
         }
         next(error);
         return;

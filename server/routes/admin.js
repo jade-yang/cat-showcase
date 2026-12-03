@@ -1,6 +1,12 @@
 const express = require('express');
 const { checkAdmin } = require('../middleware/checkAdmin');
 
+function httpError(status, message) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
 /**
  * 创建管理员路由
  * 所有路由需要 auth.required + checkAdmin 双重保护
@@ -178,6 +184,14 @@ function createAdminRouter(catService, commentService, userService, auth) {
       return order === 'asc' ? r : -r;
     });
 
+    // 可选分页：带 limit 时生效，上限 100
+    const limit = Number(req.query.limit);
+    if (Number.isInteger(limit) && limit > 0) {
+      const offsetValue = Number(req.query.offset);
+      const offset = Number.isInteger(offsetValue) && offsetValue > 0 ? offsetValue : 0;
+      list = list.slice(offset, offset + Math.min(limit, 100));
+    }
+
     res.json({ success: true, data: list });
   });
 
@@ -193,40 +207,36 @@ function createAdminRouter(catService, commentService, userService, auth) {
     res.json({ success: true, data: user });
   });
 
-  // PUT /api/admin/users/:id - 编辑用户信息
+  // PUT /api/admin/users/:id - 编辑用户信息（文件锁内原子读改写）
   router.put('/users/:id', (req, res) => {
-    const users = userService.readUsers();
-    const index = users.findIndex(u => u.id === req.params.id);
-    if (index === -1) {
-      res.status(404).json({ success: false, message: '用户不存在' });
-      return;
-    }
-    const target = users[index];
-
-    // 不允许修改其他管理员
-    if (target.role === 'admin' && target.id !== req.user.id) {
-      res.status(403).json({ success: false, message: '不能修改其他管理员账号' });
-      return;
-    }
-
     const { displayName, email } = req.body || {};
-    if (displayName !== undefined) target.displayName = (displayName || '').trim().slice(0, 40);
-    if (email !== undefined) {
-      const newEmail = (email || '').toLowerCase().trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
-        res.status(400).json({ success: false, message: '邮箱格式不正确' });
-        return;
-      }
-      if (users.some(u => u.email.toLowerCase() === newEmail && u.id !== target.id)) {
-        res.status(400).json({ success: false, message: '该邮箱已被使用' });
-        return;
-      }
-      target.email = newEmail;
-    }
-    target.updatedAt = new Date().toISOString();
+    const updated = userService.transactUsers((users) => {
+      const index = users.findIndex(u => u.id === req.params.id);
+      if (index === -1) throw httpError(404, '用户不存在');
+      const target = users[index];
 
-    userService.writeUsers(users);
-    res.json({ success: true, data: userService.sanitizeUser(target) });
+      // 不允许修改其他管理员
+      if (target.role === 'admin' && target.id !== req.user.id) {
+        throw httpError(403, '不能修改其他管理员账号');
+      }
+
+      if (displayName !== undefined) target.displayName = (displayName || '').trim().slice(0, 40);
+      if (email !== undefined) {
+        const newEmail = (email || '').toLowerCase().trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+          throw httpError(400, '邮箱格式不正确');
+        }
+        if (users.some(u => u.email.toLowerCase() === newEmail && u.id !== target.id)) {
+          throw httpError(400, '该邮箱已被使用');
+        }
+        target.email = newEmail;
+      }
+      target.updatedAt = new Date().toISOString();
+
+      return userService.sanitizeUser(target);
+    });
+
+    res.json({ success: true, data: updated });
   });
 
   // PATCH /api/admin/users/:id/reset-password - 重置用户密码
@@ -260,37 +270,32 @@ function createAdminRouter(catService, commentService, userService, auth) {
     res.json({ success: true, message: '密码已重置' });
   });
 
-  // DELETE /api/admin/users/:id - 删除用户及其猫咪
+  // DELETE /api/admin/users/:id - 删除用户及其猫咪（文件锁内原子读改写）
   router.delete('/users/:id', (req, res) => {
-    const users = userService.readUsers();
-    const target = users.find(u => u.id === req.params.id);
-    if (!target) {
-      res.status(404).json({ success: false, message: '用户不存在' });
-      return;
-    }
-    if (target.role === 'admin') {
-      res.status(403).json({ success: false, message: '不能删除管理员账号' });
-      return;
-    }
+    const result = userService.transactUsers((users) => {
+      const index = users.findIndex(u => u.id === req.params.id);
+      if (index === -1) throw httpError(404, '用户不存在');
+      const target = users[index];
+      if (target.role === 'admin') throw httpError(403, '不能删除管理员账号');
 
-    // 删除该用户上传的猫咪及关联评论
-    const cats = catService.list();
-    const userCats = cats.filter(c => c.uploaderId === target.id);
-    userCats.forEach(c => {
-      try { if (commentService) commentService.deleteByCatId(c.id); } catch (e) {}
-      catService.delete(c.id);
+      // 删除该用户上传的猫咪及关联评论
+      const userCats = catService.list().filter(c => c.uploaderId === target.id);
+      userCats.forEach(c => {
+        try { if (commentService) commentService.deleteByCatId(c.id); } catch (e) {}
+        catService.delete(c.id);
+      });
+
+      users.splice(index, 1);
+
+      // 撤销该用户全部会话，避免残留令牌继续访问
+      userService.removeTokensForUser(target.id);
+
+      return { username: target.username, catCount: userCats.length };
     });
-
-    // 删除用户
-    const filtered = users.filter(u => u.id !== target.id);
-    userService.writeUsers(filtered);
-
-    // 撤销该用户全部会话，避免残留令牌继续访问
-    userService.removeTokensForUser(target.id);
 
     res.json({
       success: true,
-      message: `已删除用户 ${target.username} 及其 ${userCats.length} 只猫咪`
+      message: `已删除用户 ${result.username} 及其 ${result.catCount} 只猫咪`
     });
   });
 

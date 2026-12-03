@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { applyGrowth } = require('../utils/growth');
+const { withFileLock } = require('../utils/fileLock');
 
 const EDITABLE_FIELDS = ['name', 'breed', 'age', 'traits', 'favorite', 'desc', 'img'];
 const STAT_FIELDS = ['likes', 'favorites', 'shares', 'views', 'gameInteractions'];
@@ -11,6 +12,7 @@ const MAX_TRAIT_LENGTH = 40;
 const MAX_HTTP_IMAGE_URL_LENGTH = 2048;
 const MAX_DATA_IMAGE_LENGTH = Math.floor(1.5 * 1024 * 1024);
 const MAX_STAT_DELTA = 5;
+const MAX_LIST_LIMIT = 100;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -87,6 +89,14 @@ class CatService {
       });
     }
 
+    // 可选分页：请求带 limit 时生效，上限 100，避免一次性导出全量数据
+    const limit = Number(query.limit);
+    if (Number.isInteger(limit) && limit > 0) {
+      const offsetValue = Number(query.offset);
+      const offset = Number.isInteger(offsetValue) && offsetValue > 0 ? offsetValue : 0;
+      cats = cats.slice(offset, offset + Math.min(limit, MAX_LIST_LIMIT));
+    }
+
     return cats;
   }
 
@@ -99,61 +109,71 @@ class CatService {
   }
 
   create(payload) {
-    const cats = this.readCats();
-    const now = new Date().toISOString();
-    const data = this.validatePayload(payload, { partial: false });
-    const cat = this.normalizeCat({
-      id: this.generateId(),
-      ...data,
-      likes: 0,
-      favorites: 0,
-      shares: 0,
-      views: 0,
-      gameInteractions: 0,
-      uploadedByUser: true,
-      uploaderId: payload.uploaderId || undefined,
-      uploaderName: payload.uploaderName || undefined,
-      createdAt: now,
-      updatedAt: now
-    });
+    return withFileLock(this.dataFile, () => {
+      const cats = this.readCats();
+      const now = new Date().toISOString();
+      const data = this.validatePayload(payload, { partial: false });
+      const cat = this.normalizeCat({
+        id: this.generateId(),
+        ...data,
+        likes: 0,
+        favorites: 0,
+        shares: 0,
+        views: 0,
+        gameInteractions: 0,
+        uploadedByUser: true,
+        uploaderId: payload.uploaderId || undefined,
+        uploaderName: payload.uploaderName || undefined,
+        createdAt: now,
+        updatedAt: now
+      });
 
-    cats.push(cat);
-    this.writeCats(cats);
-    return cat;
+      cats.push(cat);
+      this.writeCats(cats);
+      return cat;
+    });
   }
 
   update(id, payload) {
-    const cats = this.readCats();
-    const index = cats.findIndex((cat) => cat.id === id);
-    if (index === -1) {
-      throw new HttpError(404, '猫咪不存在');
-    }
+    return withFileLock(this.dataFile, () => {
+      const cats = this.readCats();
+      const index = cats.findIndex((cat) => cat.id === id);
+      if (index === -1) {
+        throw new HttpError(404, '猫咪不存在');
+      }
 
-    const data = this.validatePayload(payload, { partial: true });
-    const updated = this.normalizeCat({
-      ...cats[index],
-      ...data,
-      id: cats[index].id,
-      createdAt: cats[index].createdAt,
-      updatedAt: new Date().toISOString()
+      const data = this.validatePayload(payload, { partial: true });
+      const updated = this.normalizeCat({
+        ...cats[index],
+        ...data,
+        id: cats[index].id,
+        createdAt: cats[index].createdAt,
+        updatedAt: new Date().toISOString()
+      });
+
+      cats[index] = updated;
+      this.writeCats(cats);
+      return updated;
     });
-
-    cats[index] = updated;
-    this.writeCats(cats);
-    return updated;
   }
 
   delete(id) {
-    const cats = this.readCats();
-    const index = cats.findIndex((cat) => cat.id === id);
-    if (index === -1) {
-      throw new HttpError(404, '猫咪不存在');
-    }
-    cats.splice(index, 1);
-    this.writeCats(cats);
+    return withFileLock(this.dataFile, () => {
+      const cats = this.readCats();
+      const index = cats.findIndex((cat) => cat.id === id);
+      if (index === -1) {
+        throw new HttpError(404, '猫咪不存在');
+      }
+      cats.splice(index, 1);
+      this.writeCats(cats);
+    });
   }
 
   patchStats(id, payload) {
+    return withFileLock(this.dataFile, () => this.applyStatsPatch(id, payload));
+  }
+
+  applyStatsPatch(id, payload) {
     const increments = {};
     Object.keys(payload || {}).forEach((field) => {
       if (STAT_FIELDS.includes(field)) {

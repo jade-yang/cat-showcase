@@ -112,16 +112,17 @@ sudo certbot --nginx -d your-domain.com
 2. **启用 HTTPS** — 使用 Let's Encrypt + Certbot；容器只在 HTTPS 下下发 HSTS
 3. **反向代理后设置 `TRUST_PROXY=1`** — 否则限流取不到真实客户端 IP
 4. **令牌默认 7 天过期**（`TOKEN_TTL_MS`），改密/重置密码/登出会立即撤销
-5. **单实例部署** — 限流与 JSON 文件写入都是进程内实现；多副本部署需改用 Redis/SQLite 等共享存储
+5. **单实例部署** — 限流为进程内实现；JSON 数据写入已加文件锁（跨进程串行）并原子落盘，多副本仍建议改用 Redis/SQLite 等共享存储与共享限流
 6. **不要提交 `.env`** — 已在 `.gitignore` 中排除
 7. **定期备份** — `server/data` 和 `server/uploads`
-8. **限制管理后台访问** — 可通过 Nginx IP 白名单：
+8. **限制管理后台访问** — 应用只在管理员登录后返回 `/admin` 页面（登录时下发 HttpOnly 门禁 Cookie，未登录访问会跳回首页）；建议叠加 Nginx IP 白名单：
    ```nginx
    location /admin {
        allow 你的IP;
        deny all;
    }
    ```
+   升级后管理员需重新登录一次，才能获取新的门禁 Cookie。
 
 ## 常见问题
 

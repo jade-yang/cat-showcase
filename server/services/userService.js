@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { withFileLock } = require('../utils/fileLock');
 
 const SALT_LEN = 16;
 const KEY_LEN = 64;
@@ -53,6 +54,19 @@ class UserService {
     fs.renameSync(tempFile, this.dataFile);
   }
 
+  /**
+   * 在文件锁内读取用户列表，交给 mutator 修改后原子回写。
+   * 供管理路由替换「readUsers → 修改 → writeUsers」的非原子写法。
+   */
+  transactUsers(mutator) {
+    return withFileLock(this.dataFile, () => {
+      const users = this.readUsers();
+      const result = mutator(users);
+      this.writeUsers(users);
+      return result;
+    });
+  }
+
   hashPassword(password) {
     const salt = crypto.randomBytes(SALT_LEN).toString('hex');
     const hash = crypto.pbkdf2Sync(password, salt, ITERATIONS, KEY_LEN, DIGEST).toString('hex');
@@ -79,36 +93,39 @@ class UserService {
   }
 
   register({ username, displayName, email, password }) {
-    const users = this.readUsers();
-    const emailLower = email.toLowerCase().trim();
-    const userLower = username.toLowerCase().trim();
+    const newUser = withFileLock(this.dataFile, () => {
+      const users = this.readUsers();
+      const emailLower = email.toLowerCase().trim();
+      const userLower = username.toLowerCase().trim();
 
-    if (users.some(u => u.email.toLowerCase() === emailLower)) {
-      throw new HttpError(400, '该邮箱已被注册');
-    }
-    if (users.some(u => u.username.toLowerCase() === userLower)) {
-      throw new HttpError(400, '该用户名已被使用');
-    }
+      if (users.some(u => u.email.toLowerCase() === emailLower)) {
+        throw new HttpError(400, '该邮箱已被注册');
+      }
+      if (users.some(u => u.username.toLowerCase() === userLower)) {
+        throw new HttpError(400, '该用户名已被使用');
+      }
 
-    const now = new Date().toISOString();
-    const user = {
-      id: this.generateId(),
-      username: String(username).trim().slice(0, 32),
-      displayName: String(displayName || '').trim().slice(0, 40) || String(username).trim().slice(0, 32),
-      email: emailLower.slice(0, 254),
-      passwordHash: this.hashPassword(password),
-      avatar: '',
-      role: 'user',
-      createdAt: now,
-      updatedAt: now
-    };
+      const now = new Date().toISOString();
+      const user = {
+        id: this.generateId(),
+        username: String(username).trim().slice(0, 32),
+        displayName: String(displayName || '').trim().slice(0, 40) || String(username).trim().slice(0, 32),
+        email: emailLower.slice(0, 254),
+        passwordHash: this.hashPassword(password),
+        avatar: '',
+        role: 'user',
+        createdAt: now,
+        updatedAt: now
+      };
 
-    users.push(user);
-    this.writeUsers(users);
+      users.push(user);
+      this.writeUsers(users);
+      return user;
+    });
 
     const token = this.generateToken();
-    this.storeToken(token, user.id);
-    return { token, user: this.sanitizeUser(user) };
+    this.storeToken(token, newUser.id);
+    return { token, user: this.sanitizeUser(newUser) };
   }
 
   login({ email, username, password }) {
@@ -177,6 +194,10 @@ class UserService {
    * 迁移后 tokens.json 不再保存可直接使用的明文令牌。
    */
   migrateLegacyTokens() {
+    withFileLock(this.tokenFile, () => this.migrateLegacyTokensLocked());
+  }
+
+  migrateLegacyTokensLocked() {
     const tokens = this.readTokens();
     let changed = false;
     const migrated = tokens.map((entry) => {
@@ -208,6 +229,10 @@ class UserService {
   }
 
   pruneExpiredTokens() {
+    withFileLock(this.tokenFile, () => this.pruneExpiredTokensLocked());
+  }
+
+  pruneExpiredTokensLocked() {
     const tokens = this.readTokens();
     const now = Date.now();
     const valid = tokens.filter((entry) =>
@@ -224,31 +249,37 @@ class UserService {
   }
 
   storeToken(token, userId) {
-    const tokens = this.readTokens();
-    const now = Date.now();
-    // 同一用户只保留一个会话，并顺手清掉已过期记录，避免文件无限增长
-    const filtered = tokens.filter(t =>
-      t.userId !== userId &&
-      typeof t.expiresAt === 'string' && Date.parse(t.expiresAt) > now
-    );
-    filtered.push({
-      tokenHash: this.hashToken(token),
-      userId,
-      createdAt: new Date(now).toISOString(),
-      expiresAt: new Date(now + this.tokenTtlMs).toISOString()
+    withFileLock(this.tokenFile, () => {
+      const tokens = this.readTokens();
+      const now = Date.now();
+      // 同一用户只保留一个会话，并顺手清掉已过期记录，避免文件无限增长
+      const filtered = tokens.filter(t =>
+        t.userId !== userId &&
+        typeof t.expiresAt === 'string' && Date.parse(t.expiresAt) > now
+      );
+      filtered.push({
+        tokenHash: this.hashToken(token),
+        userId,
+        createdAt: new Date(now).toISOString(),
+        expiresAt: new Date(now + this.tokenTtlMs).toISOString()
+      });
+      this.writeTokens(filtered);
     });
-    this.writeTokens(filtered);
   }
 
   removeToken(token) {
-    const tokens = this.readTokens();
-    const tokenHash = this.hashToken(token);
-    this.writeTokens(tokens.filter(t => !safeEqual(t.tokenHash, tokenHash)));
+    withFileLock(this.tokenFile, () => {
+      const tokens = this.readTokens();
+      const tokenHash = this.hashToken(token);
+      this.writeTokens(tokens.filter(t => !safeEqual(t.tokenHash, tokenHash)));
+    });
   }
 
   removeTokensForUser(userId) {
-    const tokens = this.readTokens();
-    this.writeTokens(tokens.filter(t => t.userId !== userId));
+    withFileLock(this.tokenFile, () => {
+      const tokens = this.readTokens();
+      this.writeTokens(tokens.filter(t => t.userId !== userId));
+    });
   }
 
   getUserById(id) {
@@ -270,6 +301,10 @@ class UserService {
    * - 存在且 role === 'admin' → 跳过
    */
   ensureAdminUser() {
+    withFileLock(this.dataFile, () => this.ensureAdminUserLocked());
+  }
+
+  ensureAdminUserLocked() {
     const users = this.readUsers();
     const username = process.env.ADMIN_USERNAME || 'admin';
     const existing = users.find(u => u.username === username);
@@ -279,9 +314,7 @@ class UserService {
         existing.role = 'admin';
         existing.updatedAt = new Date().toISOString();
         this.writeUsers(users);
-        console.log(`[admin] 用户 ${username} 的 role 已修正为 admin`);
-      } else {
-        console.log(`[admin] 管理员 ${username} 已存在，跳过初始化`);
+        console.log('[admin] 管理员账号权限已修正');
       }
       return;
     }
@@ -316,16 +349,18 @@ class UserService {
    * 更新用户密码
    */
   updateUserPassword(userId, newHashedPassword) {
-    const users = this.readUsers();
-    const index = users.findIndex(u => u.id === userId);
-    if (index === -1) {
-      const err = new Error('用户不存在');
-      err.status = 404;
-      throw err;
-    }
-    users[index].passwordHash = newHashedPassword;
-    users[index].updatedAt = new Date().toISOString();
-    this.writeUsers(users);
+    withFileLock(this.dataFile, () => {
+      const users = this.readUsers();
+      const index = users.findIndex(u => u.id === userId);
+      if (index === -1) {
+        const err = new Error('用户不存在');
+        err.status = 404;
+        throw err;
+      }
+      users[index].passwordHash = newHashedPassword;
+      users[index].updatedAt = new Date().toISOString();
+      this.writeUsers(users);
+    });
     // 改密或重置后撤销该用户全部会话
     this.removeTokensForUser(userId);
   }
