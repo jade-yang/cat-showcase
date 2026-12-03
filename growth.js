@@ -17,7 +17,7 @@ const GROWTH_LEVELS = [
 
 /**
  * 计算猫咪成长经验值
- * exp = likes*5 + favorites*10 + shares*15 + views*1 + gameInteractions*8
+ * exp = likes*5 + favorites*10 + shares*15 + views*1 + gameInteractions*8 + localBonusExp
  */
 function calculateGrowth(cat) {
     const likes = cat.likes || 0;
@@ -25,7 +25,8 @@ function calculateGrowth(cat) {
     const shares = cat.shares || 0;
     const views = cat.views || 0;
     const gameInteractions = cat.gameInteractions || 0;
-    return likes * 5 + favorites * 10 + shares * 15 + views * 1 + gameInteractions * 8;
+    const localBonusExp = Number(cat.localBonusExp || 0);
+    return likes * 5 + favorites * 10 + shares * 15 + views * 1 + gameInteractions * 8 + localBonusExp;
 }
 
 /**
@@ -179,30 +180,35 @@ function renderGrowthUI(cat) {
  * 保存成长数据到 localStorage
  */
 function saveGrowthData() {
-    var growthData = {};
-    if (window.catsData) {
-        window.catsData.forEach(function (cat) {
-            growthData[cat.id] = {
-                exp: cat.exp || 0,
-                growthLevel: cat.growthLevel || 1,
-                growthTitle: cat.growthTitle || '新手萌猫',
-                growthEmoji: cat.growthEmoji || '🌱',
-                growthProgress: cat.growthProgress || 0
-            };
-        });
+    try {
+        var growthData = {};
+        if (window.catsData) {
+            window.catsData.forEach(function (cat) {
+                growthData[cat.id] = {
+                    exp: cat.exp || 0,
+                    growthLevel: cat.growthLevel || 1,
+                    growthTitle: cat.growthTitle || '新手萌猫',
+                    growthEmoji: cat.growthEmoji || '🌱',
+                    growthProgress: cat.growthProgress || 0
+                };
+            });
+        }
+        localStorage.setItem('catsGrowth', JSON.stringify(growthData));
+    } catch (e) {
+        // 存储不可用时保留内存中的成长状态。
     }
-    localStorage.setItem('catsGrowth', JSON.stringify(growthData));
 }
 
 /**
  * 从 localStorage 加载成长数据
  */
 function loadGrowthData() {
-    var saved = localStorage.getItem('catsGrowth');
-    if (saved) {
-        try { return JSON.parse(saved); } catch (e) { return {}; }
+    try {
+        var saved = localStorage.getItem('catsGrowth');
+        return saved ? JSON.parse(saved) : {};
+    } catch (e) {
+        return {};
     }
-    return {};
 }
 
 /**

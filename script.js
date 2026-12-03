@@ -223,6 +223,7 @@ function normalizeClientCat(cat) {
         shares: Number(cat.shares || 0),
         views: Number(cat.views || 0),
         gameInteractions: Number(cat.gameInteractions || 0),
+        localBonusExp: window.CatPlay ? window.CatPlay.getBonusExp(cat.id) : Number(cat.localBonusExp || 0),
         exp: expVal,
         level: lvl,
         title: titleVal,
@@ -257,6 +258,7 @@ function renderAllDynamicSections() {
     renderAdminTable();
     renderMyUploads();
     updateFooterStats();
+    if (window.CatPlay) window.CatPlay.renderAchievements();
 }
 
 // ===== 夜间模式功能 =====
@@ -1331,6 +1333,9 @@ function createCatCard(cat, index) {
                 '<span>🎾 ' + escapeHTML(cat.favorite || '未知') + '</span>' +
             '</div>' +
             growthHTML +
+            '<button type="button" class="feed-btn" data-cat-id="' + escapeHTML(cat.id) + '" title="消耗 1 条小鱼干，增加 10 EXP">' +
+                '<span>🐟 投喂</span><small>+10 EXP</small>' +
+            '</button>' +
         '</div>';
 
     setupCardEvents(card, cat);
@@ -1344,7 +1349,7 @@ function createCatCard(cat, index) {
 function setupCardEvents(card, cat) {
     // 点击打开 Modal
     card.addEventListener('click', (e) => {
-        if (e.target.closest('.action-btn')) return;
+        if (e.target.closest('.action-btn, .feed-btn')) return;
         openModal(cat);
     });
 
@@ -1361,6 +1366,16 @@ function setupCardEvents(card, cat) {
         e.stopPropagation();
         toggleFavorite(cat.id, favBtn, card);
     });
+
+    // 小鱼干投喂
+    const feedBtn = card.querySelector('.feed-btn');
+    if (feedBtn && window.CatPlay) {
+        feedBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const rect = feedBtn.getBoundingClientRect();
+            window.CatPlay.feedCat(cat, { x: rect.left + rect.width / 2, y: rect.top });
+        });
+    }
 
     // 分享按钮
     const shareBtn = card.querySelector('.share-btn');
@@ -1408,6 +1423,13 @@ function setupCardEvents(card, cat) {
 
         card.classList.add('playing');
         setTimeout(() => card.classList.remove('playing'), 1000);
+    });
+
+    imageContainer.addEventListener('dblclick', (e) => {
+        if (e.target.closest('.action-btn, .feed-btn') || !window.CatPlay) return;
+        e.preventDefault();
+        e.stopPropagation();
+        window.CatPlay.feedCat(cat, { x: e.clientX, y: e.clientY });
     });
 }
 
@@ -1468,6 +1490,7 @@ async function toggleFavorite(catId, btn, card) {
     }
     localStorage.setItem('userFavorites', JSON.stringify(userFavorites));
     syncGlobalState();
+    if (window.CatPlay) window.CatPlay.checkAchievements({ cats: catsData, favorites: userFavorites });
     refreshCatCard(cat);
 
     // 如果当前在"只看收藏"筛选，更新显示
@@ -1603,6 +1626,13 @@ function openModal(cat) {
             </div>
         </div>
 
+        <div class="modal-section radar-section">
+            <h3 class="modal-section-title">✨ 五维萌力分析</h3>
+            <div class="radar-wrap" id="catRadar">${window.CatPlay ? window.CatPlay.renderRadarSVG(cat) : ''}</div>
+        </div>
+
+        <div id="catStamps">${window.CatPlay ? window.CatPlay.renderStampSection(cat) : ''}</div>
+
         <div style="display: flex; gap: 10px; margin-top: 20px;">
             <button class="modal-share-btn copy" id="modalLikeBtn">
                 <span>👍</span> 点赞 (${likesCount})
@@ -1629,6 +1659,8 @@ function openModal(cat) {
         </div>
     `;
 
+    if (window.CatPlay) window.CatPlay.bindStampEvents(cat);
+
     // Modal 内的点赞按钮
     document.getElementById('modalLikeBtn').addEventListener('click', async function() {
         if (!(window.Auth && window.Auth.isLoggedIn())) {
@@ -1644,6 +1676,7 @@ function openModal(cat) {
         this.style.color = 'white';
         showToast('点赞成功！', 'success');
         renderAllDynamicSections();
+        if (window.CatPlay) window.CatPlay.refreshDetailInsights(cat);
     });
 
     // Modal 内的收藏按钮
@@ -1669,7 +1702,9 @@ function openModal(cat) {
         }
         localStorage.setItem('userFavorites', JSON.stringify(userFavorites));
         syncGlobalState();
+        if (window.CatPlay) window.CatPlay.checkAchievements({ cats: catsData, favorites: userFavorites });
         renderAllDynamicSections();
+        if (window.CatPlay) window.CatPlay.refreshDetailInsights(cat);
     });
 
     // 复制链接按钮
@@ -2736,7 +2771,13 @@ function initYarnGame() {
     const gameToast = document.getElementById('gameToast');
     const gameToastText = document.getElementById('gameToastText');
 
-    let score = parseInt(localStorage.getItem('yarnScore') || '0');
+    let score = 0;
+    try {
+        score = window.CatPlay ? window.CatPlay.getYarnScore() : parseInt(localStorage.getItem('yarnScore') || '0', 10);
+    } catch (e) {
+        score = 0;
+    }
+    if (!Number.isFinite(score) || score < 0) score = 0;
     let combo = 0;
     let lastCatchTime = 0;
     let scoreHideTimer = null;
@@ -2758,16 +2799,17 @@ function initYarnGame() {
 
     let isDragging = false;
     let startX, startY, initialX, initialY;
-    const BALL_SIZE = 70;
     let ballX, ballY;
 
     function positionBall() {
-        ballX = Math.min(window.innerWidth - BALL_SIZE - 15, Math.max(0, window.innerWidth - 100));
-        ballY = Math.min(window.innerHeight - BALL_SIZE - 15, Math.max(0, window.innerHeight - 150));
-        yarnBall.style.right = 'auto';
-        yarnBall.style.bottom = 'auto';
-        yarnBall.style.left = ballX + 'px';
-        yarnBall.style.top = ballY + 'px';
+        const size = yarnGame.offsetWidth || 70;
+        ballX = Math.min(window.innerWidth - size - 15, Math.max(0, window.innerWidth - 100));
+        ballY = Math.min(window.innerHeight - size - 15, Math.max(0, window.innerHeight - 150));
+        yarnGame.style.right = 'auto';
+        yarnGame.style.bottom = 'auto';
+        yarnGame.style.left = ballX + 'px';
+        yarnGame.style.top = ballY + 'px';
+        yarnGame.classList.toggle('wallet-flip', ballX < 150);
     }
     positionBall();
 
@@ -2787,8 +2829,8 @@ function initYarnGame() {
         const clientY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
         startX = clientX;
         startY = clientY;
-        initialX = yarnBall.offsetLeft;
-        initialY = yarnBall.offsetTop;
+        initialX = yarnGame.offsetLeft;
+        initialY = yarnGame.offsetTop;
         yarnBall.style.cursor = 'grabbing';
     }
 
@@ -2802,11 +2844,13 @@ function initYarnGame() {
         ballX = initialX + (clientX - startX);
         ballY = initialY + (clientY - startY);
 
-        ballX = Math.max(0, Math.min(ballX, window.innerWidth - 70));
-        ballY = Math.max(0, Math.min(ballY, window.innerHeight - 70));
+        const size = yarnGame.offsetWidth || 70;
+        ballX = Math.max(0, Math.min(ballX, window.innerWidth - size));
+        ballY = Math.max(0, Math.min(ballY, window.innerHeight - size));
 
-        yarnBall.style.left = ballX + 'px';
-        yarnBall.style.top = ballY + 'px';
+        yarnGame.style.left = ballX + 'px';
+        yarnGame.style.top = ballY + 'px';
+        yarnGame.classList.toggle('wallet-flip', ballX < 150);
     }
 
     async function catchBall() {
@@ -2829,7 +2873,10 @@ function initYarnGame() {
 
         score++;
         scoreEl.textContent = score;
-        localStorage.setItem('yarnScore', score.toString());
+        try {
+            localStorage.setItem('yarnScore', score.toString());
+        } catch (e) {}
+        if (window.CatPlay) window.CatPlay.onYarnCaught(score);
         showScoreTemporarily();
 
         // 随机给一只猫增加互动（每3次抓取触发一次）
@@ -2883,7 +2930,13 @@ function updateFooterStats() {
     const statsEl = document.getElementById('footerStats');
     const favCount = userFavorites.length;
     const totalLikes = catsData.reduce((sum, cat) => sum + getLikesCount(cat), 0);
-    const yarnScore = localStorage.getItem('yarnScore') || '0';
+    let yarnScore = 0;
+    try {
+        yarnScore = window.CatPlay ? window.CatPlay.getYarnScore() : Number(localStorage.getItem('yarnScore') || 0);
+    } catch (e) {
+        yarnScore = 0;
+    }
+    const fishCount = window.CatPlay ? window.CatPlay.getState().fishCount : 3;
     const userCatsCount = catsData.filter(c => c.uploadedByUser).length;
 
     // 找到最高等级的猫咪
@@ -2901,7 +2954,8 @@ function updateFooterStats() {
     }
 
     statsEl.innerHTML =
-        '❤️ 收藏 ' + favCount + ' 只 · 👍 点赞 ' + totalLikes + ' 次 · 🧶 毛线球 ' + yarnScore + ' 分 · 📷 上传 ' + userCatsCount + ' 只' + topCatInfo;
+        '❤️ 收藏 ' + favCount + ' 只 · 👍 点赞 ' + totalLikes + ' 次 · 🧶 毛线球 ' + yarnScore + ' 分 · 🐟 小鱼干: ' + fishCount + ' · 📷 上传 ' + userCatsCount + ' 只' + topCatInfo;
+    if (window.CatPlay) window.CatPlay.renderAchievements();
 }
 
 // ===== 平滑滚动 =====
@@ -2942,6 +2996,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 初始化主题（必须在其他渲染之前）
     initTheme();
 
+    // 初始化纯前端互动状态
+    if (window.CatPlay) {
+        window.CatPlay.init();
+        window.CatPlay.updateFishWallet();
+    }
+
     // 初始化数据
     await initData();
 
@@ -2953,6 +3013,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             syncGlobalState();
         }
     }
+    if (window.CatPlay) window.CatPlay.applyBonuses();
 
     // 渲染猫咪卡片
     renderCats();
@@ -2980,7 +3041,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupSmoothScroll();
 
     // 随机猫咪按钮
-    document.getElementById('randomBtn').addEventListener('click', highlightRandomCat);
+    if (window.CatPlay) {
+        window.CatPlay.setupSoulModal();
+        document.getElementById('randomBtn').addEventListener('click', () => window.CatPlay.openSoulModal('random'));
+    } else {
+        document.getElementById('randomBtn').addEventListener('click', highlightRandomCat);
+    }
 
     // Modal 关闭
     document.getElementById('modalClose').addEventListener('click', closeModal);
@@ -2991,6 +3057,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ESC 关闭 Modal（海报弹窗打开时不关闭猫咪详情弹窗）
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            var soulOverlay = document.getElementById('soulCatModal');
+            if (soulOverlay && soulOverlay.classList.contains('active')) {
+                if (window.CatPlay) window.CatPlay.closeSoulModal();
+                return;
+            }
             var posterOverlay = document.getElementById('posterModalOverlay');
             if (posterOverlay && posterOverlay.classList.contains('active')) {
                 return; // poster.js 自己处理
@@ -3057,13 +3128,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             // 重新渲染图表以适配新尺寸
             renderDashboard();
             // 确保毛线球在可视区域内
-            const yarnBallEl = document.getElementById('yarnBall');
-            if (yarnBallEl) {
-                const rect = yarnBallEl.getBoundingClientRect();
+            const yarnGameEl = document.getElementById('yarnGame');
+            if (yarnGameEl) {
+                const rect = yarnGameEl.getBoundingClientRect();
                 if (rect.left < 0 || rect.top < 0 ||
                     rect.right > window.innerWidth || rect.bottom > window.innerHeight) {
-                    yarnBallEl.style.left = Math.min(window.innerWidth - 85, Math.max(0, window.innerWidth - 100)) + 'px';
-                    yarnBallEl.style.top = Math.min(window.innerHeight - 85, Math.max(0, window.innerHeight - 150)) + 'px';
+                    yarnGameEl.style.left = Math.min(window.innerWidth - 85, Math.max(0, window.innerWidth - 100)) + 'px';
+                    yarnGameEl.style.top = Math.min(window.innerHeight - 85, Math.max(0, window.innerHeight - 150)) + 'px';
                 }
             }
         }, 250);

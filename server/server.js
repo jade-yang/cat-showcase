@@ -38,6 +38,7 @@ const ALLOWED_STATIC_FILES = new Set([
   'auth.js',
   'comments.js',
   'growth.js',
+  'play.js',
   'poster.js'
 ]);
 

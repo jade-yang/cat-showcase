@@ -36,6 +36,7 @@ describe('P0 security regressions', () => {
     fs.writeFileSync(path.join(tempDir, 'package.json'), '{"secret":true}');
     fs.writeFileSync(path.join(tempDir, 'index.html'), '<h1>home</h1>');
     fs.writeFileSync(path.join(tempDir, 'script.js'), 'window.APP = true;');
+    fs.writeFileSync(path.join(tempDir, 'play.js'), 'window.CAT_PLAY = true;');
 
     const svc = new UserService({ dataFile: usersFile });
     user1 = svc.register({ username: 'userone', displayName: 'User One', email: 'one@example.com', password: 'password123' });
@@ -105,6 +106,10 @@ describe('P0 security regressions', () => {
     const script = await request('/script.js');
     assert.equal(script.response.status, 200);
     assert.match(script.text, /APP/);
+
+    const play = await request('/play.js');
+    assert.equal(play.response.status, 200);
+    assert.match(play.text, /CAT_PLAY/);
   });
 
   it('denies non-owner edits and deletes, including system and legacy cats', async () => {

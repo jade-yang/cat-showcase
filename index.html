@@ -67,6 +67,9 @@
             <span class="score-label">抓到的次数：</span>
             <span class="score-value" id="yarnScore">0</span>
         </div>
+        <div class="fish-wallet" id="fishWallet" aria-live="polite" title="小鱼干可用于投喂猫咪">
+            <span aria-hidden="true">🐟</span> 小鱼干: <strong id="fishCount">3</strong>
+        </div>
         <!-- 连击显示 -->
         <div class="combo-display" id="comboDisplay" style="display: none;">
             <span class="combo-count" id="comboCount">0</span>
@@ -441,6 +444,14 @@
         </div>
     </div>
 
+    <!-- 灵魂猫猫弹窗 -->
+    <div class="modal-overlay soul-modal-overlay" id="soulCatModal" role="dialog" aria-modal="true" aria-labelledby="soulModalTitle">
+        <div class="modal-content soul-modal-content">
+            <button class="modal-close" id="soulModalClose" aria-label="关闭灵魂猫猫弹窗">✕</button>
+            <div class="modal-body" id="soulModalBody"></div>
+        </div>
+    </div>
+
     <!-- 编辑猫咪弹窗 -->
     <div class="modal-overlay edit-modal-overlay" id="editModalOverlay">
         <div class="modal-content edit-modal-content">
@@ -524,6 +535,10 @@
     <footer class="footer">
         <p>🐾 用爱心制作 · 每一只猫都值得被宠爱 🐾</p>
         <div class="footer-stats" id="footerStats"></div>
+        <section class="achievement-section" aria-labelledby="achievementTitle">
+            <h2 id="achievementTitle">🏅 铲屎官成就徽章</h2>
+            <div class="achievement-badges" id="achievementBadges"></div>
+        </section>
     </footer>
 
     <!-- 海报预览弹窗 -->
@@ -549,6 +564,7 @@
     <script src="api.js"></script>
     <script src="auth.js"></script>
     <script src="growth.js"></script>
+    <script src="play.js"></script>
     <script src="poster.js"></script>
     <script src="comments.js"></script>
     <script src="script.js"></script>
