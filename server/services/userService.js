@@ -182,7 +182,7 @@ class UserService {
   /**
    * 确保 admin 管理员账号存在且权限正确
    * - 查找 username === 'admin' 的用户
-   * - 不存在 → 创建（密码 admin159，pbkdf2 哈希）
+   * - 不存在 → 必须提供 ADMIN_PASSWORD 才创建，否则拒绝启动（不再回退默认密码）
    * - 存在但 role !== 'admin' → 修正为 admin
    * - 存在且 role === 'admin' → 跳过
    */
@@ -205,7 +205,10 @@ class UserService {
 
     const displayName = process.env.ADMIN_DISPLAY_NAME || '管理员';
     const email = process.env.ADMIN_EMAIL || 'admin@example.com';
-    const password = process.env.ADMIN_PASSWORD || 'admin159';
+    const password = process.env.ADMIN_PASSWORD;
+    if (!password) {
+      throw new Error('未设置 ADMIN_PASSWORD 环境变量：拒绝使用默认密码创建管理员账号。请在 .env 中配置强密码后重启。');
+    }
 
     const now = new Date().toISOString();
     const adminUser = {
@@ -223,12 +226,7 @@ class UserService {
     users.push(adminUser);
     this.writeUsers(users);
 
-    const isDefaultPassword = !process.env.ADMIN_PASSWORD;
-    console.log(`[admin] 管理员账号已创建: ${username} / ${email}`);
-    if (isDefaultPassword) {
-      console.warn('[admin] ⚠️  正在使用默认密码 admin159！请尽快通过管理后台修改密码');
-      console.warn('[admin] ⚠️  设置环境变量 ADMIN_PASSWORD 后删除 data/users.json 并重启可更换初始密码');
-    }
+    console.log('[admin] 管理员账号已创建');
   }
 
   /**

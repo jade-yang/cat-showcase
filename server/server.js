@@ -21,13 +21,43 @@ const defaultUsersFile = path.join(__dirname, 'data', 'users.json');
 const defaultCommentsFile = path.join(__dirname, 'data', 'comments.json');
 const defaultUploadDir = path.join(__dirname, 'uploads');
 
+// 静态服务白名单：只有这些根级前端文件允许公开访问。
+// 不再把整个仓库根交给 express.static，避免 server/data、密钥、内部配置被读取。
+const ALLOWED_STATIC_FILES = new Set([
+  'index.html',
+  'admin.html',
+  'styles.css',
+  'admin.css',
+  'script.js',
+  'admin.js',
+  'api.js',
+  'auth.js',
+  'comments.js',
+  'growth.js',
+  'poster.js'
+]);
+
+// 显式拒绝的路径（即使以后有人改动白名单，这些也永远不对外提供）
+const BLOCKED_PATH_PATTERNS = [
+  /^\/server(\/|$)/,
+  /^\/\.git(\/|$)/,
+  /^\/\.claude(\/|$)/,
+  /^\/\.codegraph(\/|$)/,
+  /^\/\.cursor(\/|$)/,
+  /^\/\.idea(\/|$)/,
+  /^\/\.workbuddy(\/|$)/,
+  /^\/node_modules(\/|$)/,
+  /^\/coverage(\/|$)/
+];
+
 function createApp(options = {}) {
   const app = express();
   const dataFile = options.dataFile || defaultDataFile;
   const uploadDir = options.uploadDir || defaultUploadDir;
   const staticDir = options.staticDir || projectRoot;
+  const usersFile = options.usersFile || defaultUsersFile;
   const catService = new CatService({ dataFile, seedData: options.seedData || [] });
-  const userService = new UserService({ dataFile: defaultUsersFile });
+  const userService = new UserService({ dataFile: usersFile });
   const commentService = new CommentService({ dataFile: defaultCommentsFile });
   const bypassAuth = options.bypassAuth || false;
   const auth = createAuthMiddleware(userService, bypassAuth);
@@ -46,8 +76,26 @@ function createApp(options = {}) {
   app.use('/api/upload', createUploadRouter(uploadDir, auth));
   app.use('/api/admin', createAdminRouter(catService, commentService, userService, auth));
   app.use('/api', createCommentsRouter(commentService, auth));
-  app.use('/uploads', express.static(uploadDir, { fallthrough: false }));
-  app.use(express.static(staticDir));
+  app.use('/uploads', express.static(uploadDir, { fallthrough: false, dotfiles: 'deny', index: false }));
+
+  // 仅按白名单提供根级静态文件；其余路径一律放行给后续路由/404 处理
+  const staticHandler = express.static(staticDir, { index: false, dotfiles: 'deny' });
+  app.use((req, res, next) => {
+    if (BLOCKED_PATH_PATTERNS.some((pattern) => pattern.test(req.path))) {
+      res.status(404).json({ success: false, message: '资源不存在' });
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      next();
+      return;
+    }
+    const requestedName = req.path.startsWith('/') ? req.path.slice(1) : req.path;
+    if (!ALLOWED_STATIC_FILES.has(requestedName)) {
+      next();
+      return;
+    }
+    staticHandler(req, res, next);
+  });
 
   app.get('/admin', (req, res) => {
     res.sendFile(path.join(staticDir, 'admin.html'));
@@ -61,11 +109,8 @@ function createApp(options = {}) {
     res.json({ success: true, data: cats });
   });
 
-  app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api/')) {
-      next(new HttpError(404, '接口不存在'));
-      return;
-    }
+  // 首页仅对根路径提供；未知路径交给统一 404，避免把任意路径都回成首页
+  app.get('/', (req, res) => {
     res.sendFile(path.join(staticDir, 'index.html'));
   });
 
@@ -90,10 +135,6 @@ if (require.main === module) {
   const app = createApp();
   app.listen(port, () => {
     console.log(`Cat showcase server running at http://localhost:${port}`);
-    console.log(`[admin] 管理员登录: ${process.env.ADMIN_USERNAME || 'admin'} / ${process.env.ADMIN_PASSWORD ? '(来自环境变量)' : 'admin159(默认)'}`);
-    if (!process.env.ADMIN_PASSWORD) {
-      console.warn('[admin] ⚠️  未设置 ADMIN_PASSWORD 环境变量，使用默认密码。');
-    }
   });
 }
 

@@ -6,6 +6,9 @@ const { applyGrowth } = require('../utils/growth');
 const EDITABLE_FIELDS = ['name', 'breed', 'age', 'traits', 'favorite', 'desc', 'img'];
 const STAT_FIELDS = ['likes', 'favorites', 'shares', 'views', 'gameInteractions'];
 const SORT_FIELDS = new Set(['name', 'age', 'likes', 'createdAt', 'exp']);
+const MAX_TRAITS = 12;
+const MAX_TRAIT_LENGTH = 40;
+const MAX_HTTP_IMAGE_URL_LENGTH = 2048;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -207,7 +210,9 @@ class CatService {
       if (!Array.isArray(data.traits)) {
         throw new HttpError(400, 'traits 必须是数组');
       }
-      data.traits = [...new Set(data.traits.map((trait) => String(trait).trim()).filter(Boolean))];
+      data.traits = [...new Set(
+        data.traits.map((trait) => String(trait).trim().slice(0, MAX_TRAIT_LENGTH)).filter(Boolean)
+      )].slice(0, MAX_TRAITS);
       if (data.traits.length === 0) {
         throw new HttpError(400, 'traits 至少需要一个');
       }
@@ -241,7 +246,11 @@ class CatService {
       name: String(cat.name || '').trim(),
       breed: String(cat.breed || '').trim(),
       age: Number.isFinite(Number(cat.age)) ? Number(cat.age) : 0,
-      traits: Array.isArray(cat.traits) ? cat.traits.map((trait) => String(trait).trim()).filter(Boolean) : [],
+      traits: Array.isArray(cat.traits)
+        ? [...new Set(
+            cat.traits.map((trait) => String(trait).trim().slice(0, MAX_TRAIT_LENGTH)).filter(Boolean)
+          )].slice(0, MAX_TRAITS)
+        : [],
       favorite: String(cat.favorite || '神秘玩具').trim(),
       desc: String(cat.desc || '').trim(),
       img: String(cat.img || '').trim(),
@@ -292,9 +301,11 @@ function isIsoLike(value) {
 }
 
 function isValidImageReference(value) {
-  if (/^https?:\/\/[^\s]+$/i.test(value)) return true;
-  if (/^\/uploads\/[A-Za-z0-9._-]+$/i.test(value)) return true;
-  if (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(value) && value.length <= 7 * 1024 * 1024) return true;
+  const text = String(value || '');
+  // http(s) 地址：拒绝引号、尖括号、反斜杠与控制字符，并限制长度
+  if (/^https?:\/\/[^\s"'<>`\\]+$/i.test(text) && text.length <= MAX_HTTP_IMAGE_URL_LENGTH) return true;
+  if (/^\/uploads\/[A-Za-z0-9._-]+$/i.test(text)) return true;
+  if (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(text) && text.length <= 7 * 1024 * 1024) return true;
   return false;
 }
 

@@ -692,6 +692,22 @@ function escapeHTML(value) {
 }
 
 /**
+ * 生成占位图地址（避免在 HTML 里拼接内联 onerror 脚本）
+ */
+function placeholderUrl(text, width, height) {
+    return 'https://placehold.co/' + width + 'x' + height + '/FFE8E8/FF9B9B?text=' + encodeURIComponent(text || 'Cat');
+}
+
+// 图片加载失败时统一回退到占位图（不使用内联事件处理器）
+document.addEventListener('error', function (event) {
+    var target = event.target;
+    if (!target || target.tagName !== 'IMG' || !target.dataset || !target.dataset.fallbackSrc) return;
+    var fallback = target.dataset.fallbackSrc;
+    delete target.dataset.fallbackSrc;
+    target.src = fallback;
+}, true);
+
+/**
  * 获取猫咪点赞数
  */
 function getLikesCount(cat) {
@@ -1035,13 +1051,13 @@ function renderRanking() {
         var position = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '#' + (index + 1);
 
         return '' +
-            '<div class="ranking-item ' + topClass + '" data-cat-id="' + cat.id + '">' +
+            '<div class="ranking-item ' + topClass + '" data-cat-id="' + escapeHTML(cat.id) + '">' +
                 '<div class="ranking-position">' + position + crown + '</div>' +
-                '<img class="ranking-image" src="' + cat.img + '" alt="' + cat.name + '"' +
-                '     onerror="this.src=\'https://placehold.co/60x60/FFE8E8/FF9B9B?text=' + encodeURIComponent(cat.name) + '\'">' +
+                '<img class="ranking-image" src="' + escapeHTML(cat.img) + '" alt="' + escapeHTML(cat.name) + '"' +
+                '     data-fallback-src="' + escapeHTML(placeholderUrl(cat.name, 60, 60)) + '">' +
                 '<div class="ranking-info">' +
-                    '<div class="ranking-name">' + cat.name + '</div>' +
-                    '<div class="ranking-breed">' + cat.breed + ' · ' + level.emoji + ' ' + level.title + '</div>' +
+                    '<div class="ranking-name">' + escapeHTML(cat.name) + '</div>' +
+                    '<div class="ranking-breed">' + escapeHTML(cat.breed) + ' · ' + escapeHTML(level.emoji) + ' ' + escapeHTML(level.title) + '</div>' +
                 '</div>' +
                 '<div class="ranking-score">' +
                     '<div class="ranking-score-value">' + exp + '</div>' +
@@ -1218,8 +1234,8 @@ function createCatCard(cat, index) {
 
     var likesCount = getLikesCount(cat);
     var isFav = isFavorited(cat.id);
-    var traitsHTML = cat.traits.map(function (trait) {
-        return '<span class="cat-tag">' + trait + '</span>';
+    var traitsHTML = (cat.traits || []).map(function (trait) {
+        return '<span class="cat-tag">' + escapeHTML(trait) + '</span>';
     }).join('');
 
     var badgeHTML = '';
@@ -1239,13 +1255,13 @@ function createCatCard(cat, index) {
         '<div class="cat-image-container">' +
             badgeHTML +
             '<img class="cat-image"' +
-            '     src="' + cat.img + '"' +
-            '     alt="' + cat.name + ' - ' + cat.breed + '"' +
+            '     src="' + escapeHTML(cat.img) + '"' +
+            '     alt="' + escapeHTML(cat.name + ' - ' + cat.breed) + '"' +
             '     loading="lazy"' +
-            '     onerror="this.src=\'https://placehold.co/400x300/FFE8E8/FF9B9B?text=' + encodeURIComponent(cat.name) + '\'">' +
+            '     data-fallback-src="' + escapeHTML(placeholderUrl(cat.name, 400, 300)) + '">' +
             '<img class="cat-image-alt"' +
-            '     src="' + (cat.imgAlt || cat.img) + '"' +
-            '     alt="' + cat.name + '的另一种表情"' +
+            '     src="' + escapeHTML(cat.imgAlt || cat.img) + '"' +
+            '     alt="' + escapeHTML(cat.name) + '的另一种表情"' +
             '     loading="lazy">' +
             '<div class="cat-image-overlay"></div>' +
             '<div class="cat-like-count">' +
@@ -1253,33 +1269,33 @@ function createCatCard(cat, index) {
             '</div>' +
             '<div class="cat-actions">' +
                 '<button class="action-btn like-btn"' +
-                '        data-cat-id="' + cat.id + '"' +
+                '        data-cat-id="' + escapeHTML(cat.id) + '"' +
                 '        title="点赞">' +
                     '<span>👍</span>' +
                 '</button>' +
                 '<button class="action-btn favorite-btn' + (isFav ? ' favorited' : '') + '"' +
-                '        data-cat-id="' + cat.id + '"' +
+                '        data-cat-id="' + escapeHTML(cat.id) + '"' +
                 '        title="' + (isFav ? '取消收藏' : '收藏') + '">' +
                     '<span>' + (isFav ? '❤️' : '🤍') + '</span>' +
                 '</button>' +
                 '<button class="action-btn share-btn"' +
-                '        data-cat-id="' + cat.id + '"' +
+                '        data-cat-id="' + escapeHTML(cat.id) + '"' +
                 '        title="分享">' +
                     '<span>📤</span>' +
                 '</button>' +
                 '<button class="action-btn poster-btn"' +
-                '        data-cat-id="' + cat.id + '"' +
+                '        data-cat-id="' + escapeHTML(cat.id) + '"' +
                 '        title="生成分享海报"' +
                 '        style="font-size:0.9rem;">' +
                     '<span>🖼️</span>' +
                 '</button>' +
                 '<button class="action-btn edit-btn admin-only" data-display="inline-flex"' +
-                '        data-cat-id="' + cat.id + '"' +
+                '        data-cat-id="' + escapeHTML(cat.id) + '"' +
                 '        title="编辑">' +
                     '<span>✏️</span>' +
                 '</button>' +
                 '<button class="action-btn delete-btn admin-only" data-display="inline-flex"' +
-                '        data-cat-id="' + cat.id + '"' +
+                '        data-cat-id="' + escapeHTML(cat.id) + '"' +
                 '        title="删除">' +
                     '<span>🗑️</span>' +
                 '</button>' +
@@ -1290,13 +1306,13 @@ function createCatCard(cat, index) {
         '</div>' +
         '<div class="cat-info">' +
             '<div class="cat-header">' +
-                '<h3 class="cat-name">' + cat.name + '</h3>' +
+                '<h3 class="cat-name">' + escapeHTML(cat.name) + '</h3>' +
             '</div>' +
-            '<p class="cat-breed">' + cat.breed + '</p>' +
-            '<p class="cat-age">🎂 ' + cat.age + '岁</p>' +
+            '<p class="cat-breed">' + escapeHTML(cat.breed) + '</p>' +
+            '<p class="cat-age">🎂 ' + escapeHTML(cat.age) + '岁</p>' +
             '<div class="cat-tags">' + traitsHTML + '</div>' +
             '<div class="cat-favorites">' +
-                '<span>🎾 ' + (cat.favorite || '未知') + '</span>' +
+                '<span>🎾 ' + escapeHTML(cat.favorite || '未知') + '</span>' +
             '</div>' +
             growthHTML +
         '</div>';
@@ -1502,37 +1518,37 @@ function openModal(cat) {
     const likesCount = getLikesCount(cat);
     const isFav = isFavorited(cat.id);
 
-    const traitsHTML = cat.traits.map(trait =>
-        `<span class="modal-tag">${trait}</span>`
+    const traitsHTML = (cat.traits || []).map(trait =>
+        `<span class="modal-tag">${escapeHTML(trait)}</span>`
     ).join('');
 
     content.querySelector('.modal-body').innerHTML = `
         <img class="modal-image"
-             src="${cat.img}"
-             alt="${cat.name}的特写照片"
-             onerror="this.src='https://placehold.co/500x300/FFE8E8/FF9B9B?text=${encodeURIComponent(cat.name)}'">
-        <h2 class="modal-name">${cat.name}</h2>
-        <p class="modal-breed">${cat.breed}</p>
-        <p class="modal-age">🎂 ${cat.age}岁 · ❤️ ${likesCount} 次点赞</p>
+             src="${escapeHTML(cat.img)}"
+             alt="${escapeHTML(cat.name)}的特写照片"
+             data-fallback-src="${escapeHTML(placeholderUrl(cat.name, 500, 300))}">
+        <h2 class="modal-name">${escapeHTML(cat.name)}</h2>
+        <p class="modal-breed">${escapeHTML(cat.breed)}</p>
+        <p class="modal-age">🎂 ${escapeHTML(cat.age)}岁 · ❤️ ${likesCount} 次点赞</p>
         <div class="modal-tags">${traitsHTML}</div>
 
         <div class="modal-section">
-            <h3 class="modal-section-title">📖 关于 ${cat.name}</h3>
-            <p class="modal-description">${cat.desc || '暂无描述'}</p>
+            <h3 class="modal-section-title">📖 关于 ${escapeHTML(cat.name)}</h3>
+            <p class="modal-description">${escapeHTML(cat.desc || '暂无描述')}</p>
         </div>
 
         <div class="modal-section">
-            <h3 class="modal-section-title">💝 ${cat.name}的最爱</h3>
+            <h3 class="modal-section-title">💝 ${escapeHTML(cat.name)}的最爱</h3>
             <div class="modal-favorites-grid">
                 <div class="modal-favorite-item">
                     <span>🎾</span>
-                    <span>${cat.favorite || '未知'}</span>
+                    <span>${escapeHTML(cat.favorite || '未知')}</span>
                 </div>
             </div>
         </div>
 
         <div class="modal-section">
-            <h3 class="modal-section-title">📊 ${cat.name}的数据</h3>
+            <h3 class="modal-section-title">📊 ${escapeHTML(cat.name)}的数据</h3>
             <div class="modal-kpi-grid">
                 <div class="modal-kpi-item">
                     <span class="modal-kpi-icon">❤️</span>
@@ -1925,20 +1941,20 @@ function renderMyUploads() {
         emptyEl.style.display = 'none';
         grid.innerHTML = myCats.map(function (cat, index) {
             var likesCount = getLikesCount(cat);
-            var traitsHTML = cat.traits.map(function (t) { return '<span class="cat-tag">' + t + '</span>'; }).join('');
+            var traitsHTML = (cat.traits || []).map(function (t) { return '<span class="cat-tag">' + escapeHTML(t) + '</span>'; }).join('');
             var growthHTML = typeof renderGrowthUI === 'function' ? renderGrowthUI(cat) : '';
             return '' +
-              '<div class="my-cat-item" id="my-upload-' + cat.id + '">' +
-                '<img class="my-cat-thumb" src="' + cat.img + '" alt="' + cat.name + '" onerror="this.src=\'https://placehold.co/150x100/FFE8E8/FF9B9B?text=' + encodeURIComponent(cat.name) + '\'">' +
+              '<div class="my-cat-item" id="my-upload-' + escapeHTML(cat.id) + '">' +
+                '<img class="my-cat-thumb" src="' + escapeHTML(cat.img) + '" alt="' + escapeHTML(cat.name) + '" data-fallback-src="' + escapeHTML(placeholderUrl(cat.name, 150, 100)) + '">' +
                 '<div class="my-cat-info">' +
-                  '<h4 class="my-cat-name">' + cat.name + '</h4>' +
-                  '<p class="my-cat-breed">' + cat.breed + ' · ' + cat.age + '岁</p>' +
+                  '<h4 class="my-cat-name">' + escapeHTML(cat.name) + '</h4>' +
+                  '<p class="my-cat-breed">' + escapeHTML(cat.breed) + ' · ' + escapeHTML(cat.age) + '岁</p>' +
                   '<div class="cat-tags">' + traitsHTML + '</div>' +
                   '<span class="my-cat-likes">❤️ ' + likesCount + '</span>' +
                 '</div>' +
                 '<div class="my-cat-actions">' +
-                  '<button class="my-cat-edit-btn" data-cat-id="' + cat.id + '">编辑</button>' +
-                  '<button class="my-cat-delete-btn" data-cat-id="' + cat.id + '">删除</button>' +
+                  '<button class="my-cat-edit-btn" data-cat-id="' + escapeHTML(cat.id) + '">编辑</button>' +
+                  '<button class="my-cat-delete-btn" data-cat-id="' + escapeHTML(cat.id) + '">删除</button>' +
                 '</div>' +
               '</div>';
         }).join('');
@@ -2837,7 +2853,7 @@ function updateFooterStats() {
     if (highestCat && highestCat.growthLevel && highestCat.growthLevel >= 3) {
         var lvl = highestCat.growthLevel || 1;
         var emoji = highestCat.growthEmoji || '⭐';
-        topCatInfo = ' · ' + emoji + ' 最高等级: ' + highestCat.name + ' Lv.' + lvl;
+        topCatInfo = ' · ' + emoji + ' 最高等级: ' + escapeHTML(highestCat.name) + ' Lv.' + lvl;
     }
 
     statsEl.innerHTML =

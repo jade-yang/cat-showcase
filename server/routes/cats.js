@@ -1,6 +1,19 @@
 const express = require('express');
 const { applyGrowth } = require('../utils/growth');
 
+/**
+ * 默认拒绝的归属校验：
+ * - 管理员放行
+ * - 系统猫（uploadedByUser === false）只有管理员可改
+ * - 其余必须存在 uploaderId 且与当前用户一致
+ */
+function canModifyCat(cat, user) {
+  if (!cat || !user) return false;
+  if (user.role === 'admin') return true;
+  if (cat.uploadedByUser === false) return false;
+  return Boolean(cat.uploaderId) && cat.uploaderId === user.id;
+}
+
 function createCatsRouter(catService, auth) {
   const router = express.Router();
 
@@ -23,10 +36,10 @@ function createCatsRouter(catService, auth) {
     res.status(201).json({ success: true, data: cat });
   });
 
-  // PUT - update cat (uploader or admin only)
+  // PUT - update cat (uploader or admin only, deny by default)
   router.put('/:id', auth.required, (req, res) => {
     const existing = catService.getById(req.params.id);
-    if (existing.uploadedByUser && existing.uploaderId && existing.uploaderId !== req.user.id && req.user.role !== 'admin') {
+    if (!canModifyCat(existing, req.user)) {
       res.status(403).json({ success: false, message: '只能编辑自己上传的猫咪' });
       return;
     }
@@ -34,10 +47,10 @@ function createCatsRouter(catService, auth) {
     res.json({ success: true, data: cat });
   });
 
-  // DELETE - delete cat (uploader or admin only)
+  // DELETE - delete cat (uploader or admin only, deny by default)
   router.delete('/:id', auth.required, (req, res) => {
     const existing = catService.getById(req.params.id);
-    if (existing.uploadedByUser && existing.uploaderId && existing.uploaderId !== req.user.id && req.user.role !== 'admin') {
+    if (!canModifyCat(existing, req.user)) {
       res.status(403).json({ success: false, message: '只能删除自己上传的猫咪' });
       return;
     }
