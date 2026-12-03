@@ -14,8 +14,10 @@ function canModifyCat(cat, user) {
   return Boolean(cat.uploaderId) && cat.uploaderId === user.id;
 }
 
-function createCatsRouter(catService, auth) {
+function createCatsRouter(catService, auth, options = {}) {
   const router = express.Router();
+  const statsLimiter = options.statsLimiter;
+  const statsGuards = statsLimiter ? [auth.required, statsLimiter] : [auth.required];
 
   router.get('/', (req, res) => {
     res.json({ success: true, data: catService.list(req.query) });
@@ -58,13 +60,14 @@ function createCatsRouter(catService, auth) {
     res.json({ success: true });
   });
 
-  router.patch('/:id/stats', (req, res) => {
+  // 互动数据（点赞/收藏/浏览/分享）只接受登录用户写入，并受频次限制
+  router.patch('/:id/stats', ...statsGuards, (req, res) => {
     const cat = catService.patchStats(req.params.id, req.body);
     res.json({ success: true, data: cat });
   });
 
   // PATCH /:id/share - increment shares and update growth
-  router.patch('/:id/share', (req, res) => {
+  router.patch('/:id/share', ...statsGuards, (req, res) => {
     const cat = catService.patchStats(req.params.id, { shares: 1 });
     res.json({ success: true, data: cat });
   });

@@ -726,7 +726,11 @@ async function updateCatStats(catId, stats, options = {}) {
     if (!cat) return null;
     const oldLevel = cat.growthLevel || cat.level || 1;
 
-    if (!backendDataLoaded || !window.CatApi) {
+    // 互动数据只允许登录用户写入服务端（服务端同样强制校验并限流）；
+    // 未登录时只更新本地展示，避免产生未认证的统计篡改请求。
+    const canPersist = backendDataLoaded && window.CatApi && window.Auth && window.Auth.isLoggedIn();
+
+    if (!canPersist) {
         Object.entries(stats).forEach(([field, value]) => {
             cat[field] = Math.max(0, Number(cat[field] || 0) + Number(value || 0));
         });
@@ -1399,6 +1403,11 @@ function setupCardEvents(card, cat) {
  * 切换点赞状态
  */
 async function toggleLike(catId, btn, card) {
+    if (!(window.Auth && window.Auth.isLoggedIn())) {
+        showToast('请先登录后再点赞', 'error');
+        if (window.Auth && window.Auth.openModal) window.Auth.openModal('login');
+        return;
+    }
     const cat = await updateCatStats(catId, { likes: 1 });
     if (!cat) return;
 
@@ -1467,10 +1476,11 @@ async function shareCat(cat, btn) {
     const shareUrl = `${window.location.origin}${window.location.pathname}?cat=${cat.id}`;
     var shareText = '我在猫咪图鉴发现了【' + cat.name + '】！它是 ' + cat.age + ' 岁的' + cat.breed + '，当前等级【' + (cat.growthTitle || cat.title || '新手萌猫') + '】。快来看看这只可爱猫咪吧 🐱';
 
-    // Call backend share API
+    // Call backend share API（仅登录用户计入服务端分享数）
     let updatedCat = null;
+    const canPersist = backendDataLoaded && window.CatApi && window.Auth && window.Auth.isLoggedIn();
     try {
-        if (backendDataLoaded && window.CatApi && window.CatApi.shareCat) {
+        if (canPersist && window.CatApi.shareCat) {
             updatedCat = await window.CatApi.shareCat(cat.id);
         } else {
             updatedCat = await updateCatStats(cat.id, { shares: 1 });
@@ -1609,6 +1619,11 @@ function openModal(cat) {
 
     // Modal 内的点赞按钮
     document.getElementById('modalLikeBtn').addEventListener('click', async function() {
+        if (!(window.Auth && window.Auth.isLoggedIn())) {
+            showToast('请先登录后再点赞', 'error');
+            if (window.Auth && window.Auth.openModal) window.Auth.openModal('login');
+            return;
+        }
         const updated = await updateCatStats(cat.id, { likes: 1 });
         if (!updated) return;
         cat = updated;

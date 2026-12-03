@@ -4,6 +4,7 @@ npm-debug.log
 .gitignore
 .vercelignore
 .env
+.env.*
 .env.local
 .DS_Store
 Thumbs.db
@@ -13,3 +14,14 @@ build
 .cache
 *.log
 .workbuddy
+
+# 运行时数据与用户上传：绝不能烘进镜像层（含明文/哈希令牌、密码哈希）
+server/data
+server/uploads
+
+# 测试与本地工具配置
+server/tests
+.claude
+.codegraph
+.cursor
+.idea

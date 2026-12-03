@@ -7,6 +7,11 @@ const KEY_LEN = 64;
 const ITERATIONS = 100000;
 const DIGEST = 'sha512';
 
+// Token 有效期：默认 7 天，可用 TOKEN_TTL_MS 覆盖（毫秒）
+const DEFAULT_TOKEN_TTL_MS = Number(process.env.TOKEN_TTL_MS) > 0
+  ? Number(process.env.TOKEN_TTL_MS)
+  : 7 * 24 * 60 * 60 * 1000;
+
 class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -15,10 +20,13 @@ class HttpError extends Error {
 }
 
 class UserService {
-  constructor({ dataFile }) {
+  constructor({ dataFile, tokenTtlMs }) {
     this.dataFile = dataFile;
+    this.tokenTtlMs = Number(tokenTtlMs) > 0 ? Number(tokenTtlMs) : DEFAULT_TOKEN_TTL_MS;
     this.ensureDataFile();
     this.ensureTokensFile();
+    this.migrateLegacyTokens();
+    this.pruneExpiredTokens();
   }
 
   ensureDataFile() {
@@ -60,6 +68,10 @@ class UserService {
 
   generateToken() {
     return crypto.randomBytes(32).toString('hex');
+  }
+
+  hashToken(token) {
+    return crypto.createHash('sha256').update(String(token)).digest('hex');
   }
 
   generateId() {
@@ -124,9 +136,18 @@ class UserService {
 
   getUserByToken(token) {
     if (!token) return null;
+    const tokenHash = this.hashToken(token);
     const tokens = this.readTokens();
-    const entry = tokens.find(t => t.token === token);
-    if (!entry) return null;
+    const index = tokens.findIndex(t => typeof t.tokenHash === 'string' && safeEqual(t.tokenHash, tokenHash));
+    if (index === -1) return null;
+
+    const entry = tokens[index];
+    if (!entry.expiresAt || Date.parse(entry.expiresAt) <= Date.now()) {
+      tokens.splice(index, 1);
+      this.writeTokens(tokens);
+      return null;
+    }
+
     const users = this.readUsers();
     return users.find(u => u.id === entry.userId) || null;
   }
@@ -145,27 +166,87 @@ class UserService {
   readTokens() {
     try {
       const raw = fs.readFileSync(this.tokenFile, 'utf8');
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
       return [];
     }
   }
 
+  /**
+   * 兼容旧版本明文令牌文件：原地转换为 tokenHash，并补上过期时间。
+   * 迁移后 tokens.json 不再保存可直接使用的明文令牌。
+   */
+  migrateLegacyTokens() {
+    const tokens = this.readTokens();
+    let changed = false;
+    const migrated = tokens.map((entry) => {
+      if (!entry || typeof entry !== 'object') {
+        changed = true;
+        return null;
+      }
+      const legacyToken = typeof entry.token === 'string' ? entry.token : '';
+      const next = { ...entry };
+      if (legacyToken) {
+        changed = true;
+        delete next.token;
+        if (!next.tokenHash) {
+          const createdAt = Date.parse(entry.createdAt);
+          const base = Number.isFinite(createdAt) ? createdAt : Date.now();
+          next.tokenHash = this.hashToken(legacyToken);
+          next.createdAt = new Date(base).toISOString();
+          next.expiresAt = new Date(base + this.tokenTtlMs).toISOString();
+        }
+      }
+      if (!next.tokenHash) {
+        changed = true;
+        return null;
+      }
+      return next;
+    }).filter(Boolean);
+
+    if (changed) this.writeTokens(migrated);
+  }
+
+  pruneExpiredTokens() {
+    const tokens = this.readTokens();
+    const now = Date.now();
+    const valid = tokens.filter((entry) =>
+      entry && typeof entry.tokenHash === 'string' &&
+      typeof entry.expiresAt === 'string' && Date.parse(entry.expiresAt) > now
+    );
+    if (valid.length !== tokens.length) this.writeTokens(valid);
+  }
+
   writeTokens(tokens) {
-    fs.writeFileSync(this.tokenFile, JSON.stringify(tokens, null, 2), 'utf8');
+    const tempFile = `${this.tokenFile}.${process.pid}.tmp`;
+    fs.writeFileSync(tempFile, JSON.stringify(tokens, null, 2), 'utf8');
+    fs.renameSync(tempFile, this.tokenFile);
   }
 
   storeToken(token, userId) {
     const tokens = this.readTokens();
     // Remove existing tokens for this user
     const filtered = tokens.filter(t => t.userId !== userId);
-    filtered.push({ token, userId, createdAt: new Date().toISOString() });
+    const now = Date.now();
+    filtered.push({
+      tokenHash: this.hashToken(token),
+      userId,
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + this.tokenTtlMs).toISOString()
+    });
     this.writeTokens(filtered);
   }
 
   removeToken(token) {
     const tokens = this.readTokens();
-    this.writeTokens(tokens.filter(t => t.token !== token));
+    const tokenHash = this.hashToken(token);
+    this.writeTokens(tokens.filter(t => !safeEqual(t.tokenHash, tokenHash)));
+  }
+
+  removeTokensForUser(userId) {
+    const tokens = this.readTokens();
+    this.writeTokens(tokens.filter(t => t.userId !== userId));
   }
 
   getUserById(id) {
@@ -243,6 +324,8 @@ class UserService {
     users[index].passwordHash = newHashedPassword;
     users[index].updatedAt = new Date().toISOString();
     this.writeUsers(users);
+    // 改密或重置后撤销该用户全部会话
+    this.removeTokensForUser(userId);
   }
 
   /** @type {string} */
@@ -256,6 +339,11 @@ class UserService {
       fs.writeFileSync(this.tokenFile, '[]', 'utf8');
     }
   }
+}
+
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
 module.exports = { UserService, HttpError };

@@ -18,6 +18,9 @@
         }
 
         if (!response.ok || !body.success) {
+            if (response.status === 401 && window.Auth && window.Auth.isLoggedIn && window.Auth.isLoggedIn()) {
+                window.Auth.expireSession();
+            }
             const message = body && body.message ? body.message : '请求失败';
             throw new Error(message);
         }

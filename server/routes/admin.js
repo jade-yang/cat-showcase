@@ -285,6 +285,9 @@ function createAdminRouter(catService, commentService, userService, auth) {
     const filtered = users.filter(u => u.id !== target.id);
     userService.writeUsers(filtered);
 
+    // 撤销该用户全部会话，避免残留令牌继续访问
+    userService.removeTokensForUser(target.id);
+
     res.json({
       success: true,
       message: `已删除用户 ${target.username} 及其 ${userCats.length} 只猫咪`

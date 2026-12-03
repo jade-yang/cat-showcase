@@ -9,6 +9,7 @@ const SORT_FIELDS = new Set(['name', 'age', 'likes', 'createdAt', 'exp']);
 const MAX_TRAITS = 12;
 const MAX_TRAIT_LENGTH = 40;
 const MAX_HTTP_IMAGE_URL_LENGTH = 2048;
+const MAX_STAT_DELTA = 5;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -156,8 +157,12 @@ class CatService {
     Object.keys(payload || {}).forEach((field) => {
       if (STAT_FIELDS.includes(field)) {
         const value = Number(payload[field]);
-        if (!Number.isFinite(value)) {
-          throw new HttpError(400, `${field} 必须是数字`);
+        if (!Number.isFinite(value) || !Number.isInteger(value)) {
+          throw new HttpError(400, `${field} 必须是整数`);
+        }
+        // 单次增量设上限，防止一次请求把互动数据灌爆或清零；取消收藏是唯一合法的负增量
+        if (value > MAX_STAT_DELTA || value < 0 && !(field === 'favorites' && value === -1)) {
+          throw new HttpError(400, `${field} 单次调整幅度超出允许范围`);
         }
         increments[field] = value;
       }

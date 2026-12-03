@@ -271,6 +271,16 @@
     window.dispatchEvent(new CustomEvent('authLogout'));
   }
 
+  // 令牌过期/被撤销时由 api.js 调用，清掉本地登录态而不是让页面反复报错
+  function expireSession() {
+    if (!authToken && !currentUser) return;
+    clearAuthState();
+    updateAuthUI();
+    updateAdminVisibility();
+    showToastMsg('登录已过期，请重新登录', 'error');
+    window.dispatchEvent(new CustomEvent('authLogout'));
+  }
+
   async function authApiRequest(path, body, method) {
     var headers = { 'Content-Type': 'application/json' };
     if (authToken) {
@@ -335,7 +345,8 @@
     updateAdminVisibility: updateAdminVisibility,
     openModal: openAuthModal,
     closeModal: closeAuthModal,
-    logout: handleLogout
+    logout: handleLogout,
+    expireSession: expireSession
   };
 
   // Initialize on script load

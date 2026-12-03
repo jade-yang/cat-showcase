@@ -14,6 +14,7 @@ const { CatService, HttpError } = require('./services/catService');
 const { UserService } = require('./services/userService');
 const { CommentService } = require('./services/commentService');
 const { createAuthMiddleware } = require('./middleware/auth');
+const { createRateLimiter } = require('./middleware/rateLimit');
 
 const projectRoot = path.resolve(__dirname, '..');
 const defaultDataFile = path.join(__dirname, 'data', 'cats.json');
@@ -57,10 +58,33 @@ function createApp(options = {}) {
   const staticDir = options.staticDir || projectRoot;
   const usersFile = options.usersFile || defaultUsersFile;
   const catService = new CatService({ dataFile, seedData: options.seedData || [] });
-  const userService = new UserService({ dataFile: usersFile });
+  const userService = new UserService({ dataFile: usersFile, tokenTtlMs: options.tokenTtlMs });
   const commentService = new CommentService({ dataFile: defaultCommentsFile });
   const bypassAuth = options.bypassAuth || false;
   const auth = createAuthMiddleware(userService, bypassAuth);
+
+  // 登录/注册/互动写入口限流（进程内固定窗口，单实例部署可用）
+  const limiters = options.limiters || {
+    register: createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10, message: '注册过于频繁，请稍后再试' }),
+    loginIp: createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30, message: '登录尝试过于频繁，请稍后再试' }),
+    loginAccount: createRateLimiter({
+      windowMs: 15 * 60 * 1000,
+      max: 10,
+      message: '该账号登录失败次数过多，请 15 分钟后再试',
+      keyGenerator: (req) => {
+        const body = req.body || {};
+        const credential = String(body.email || body.username || '').trim().toLowerCase();
+        return `${req.ip || 'unknown'}:${credential}`;
+      }
+    }),
+    stats: createRateLimiter({ windowMs: 60 * 1000, max: 120, message: '操作过于频繁，请稍后再试' })
+  };
+
+  // 部署在 Nginx 等反向代理之后时设置 TRUST_PROXY=1，限流才能取到真实客户端 IP
+  if (process.env.TRUST_PROXY) {
+    const value = process.env.TRUST_PROXY;
+    app.set('trust proxy', value === 'true' ? 1 : Number(value) || value);
+  }
 
   app.locals.catService = catService;
 
@@ -71,8 +95,12 @@ function createApp(options = {}) {
   app.use(express.json({ limit: '7mb' }));
   app.use(express.urlencoded({ extended: true }));
 
-  app.use('/api/auth', createAuthRouter(userService, auth));
-  app.use('/api/cats', createCatsRouter(catService, auth));
+  app.use('/api/auth', createAuthRouter(userService, auth, {
+    registerLimiter: limiters.register,
+    loginIpLimiter: limiters.loginIp,
+    loginAccountLimiter: limiters.loginAccount
+  }));
+  app.use('/api/cats', createCatsRouter(catService, auth, { statsLimiter: limiters.stats }));
   app.use('/api/upload', createUploadRouter(uploadDir, auth));
   app.use('/api/admin', createAdminRouter(catService, commentService, userService, auth));
   app.use('/api', createCommentsRouter(commentService, auth));
