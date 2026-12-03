@@ -158,6 +158,76 @@ describe('P0 security regressions', () => {
     assert.equal(badImage.response.status, 400);
   });
 
+  it('preserves system-cat metadata and ignores client spoofing', async () => {
+    const adminLogin = await request('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'admin', password: process.env.ADMIN_PASSWORD })
+    });
+    assert.equal(adminLogin.response.status, 200);
+    assert.equal(adminLogin.body.data.user.mustChangePassword, true);
+    let adminToken = adminLogin.body.data.token;
+    const changedAdminPassword = 'test-admin-password-2';
+    const passwordChange = await request('/api/admin/change-password', {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        oldPassword: process.env.ADMIN_PASSWORD,
+        newPassword: changedAdminPassword,
+        confirmPassword: changedAdminPassword
+      })
+    });
+    assert.equal(passwordChange.response.status, 200);
+    const adminRelogin = await request('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'admin', password: changedAdminPassword })
+    });
+    assert.equal(adminRelogin.response.status, 200);
+    adminToken = adminRelogin.body.data.token;
+
+    const systemCat = await request('/api/admin/cats', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        name: '新系统猫',
+        breed: '布偶猫',
+        age: 2,
+        traits: ['安静'],
+        isSystemCat: true,
+        uploaderId: 'forged-uploader',
+        uploaderName: '伪造上传者'
+      })
+    });
+    assert.equal(systemCat.response.status, 201);
+    assert.equal(systemCat.body.data.uploadedByUser, false);
+    assert.equal(systemCat.body.data.uploaderId, undefined);
+    assert.equal(systemCat.body.data.uploaderName, undefined);
+
+    const userCat = await request('/api/cats', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${user1.token}` },
+      body: JSON.stringify({
+        name: '普通用户猫',
+        breed: '橘猫',
+        age: 1,
+        traits: ['贪吃'],
+        uploadedByUser: false,
+        uploaderId: 'forged-uploader',
+        uploaderName: '伪造上传者'
+      })
+    });
+    assert.equal(userCat.response.status, 201);
+    assert.equal(userCat.body.data.uploadedByUser, true);
+    assert.equal(userCat.body.data.uploaderId, user1.user.id);
+    assert.equal(userCat.body.data.uploaderName, 'User One');
+
+    const forbiddenEdit = await request(`/api/cats/${systemCat.body.data.id}`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${user1.token}` },
+      body: JSON.stringify({ name: '越权改名', breed: '橘猫', age: 1, traits: ['贪吃'] })
+    });
+    assert.equal(forbiddenEdit.response.status, 403);
+  });
+
   it('refuses to create an admin when ADMIN_PASSWORD is missing', () => {
     const previous = process.env.ADMIN_PASSWORD;
     delete process.env.ADMIN_PASSWORD;

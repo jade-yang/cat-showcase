@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { applyGrowth } = require('../utils/growth');
 const { withFileLock } = require('../utils/fileLock');
+const { paginateList } = require('../utils/pagination');
 
 const EDITABLE_FIELDS = ['name', 'breed', 'age', 'traits', 'favorite', 'desc', 'img'];
 const STAT_FIELDS = ['likes', 'favorites', 'shares', 'views', 'gameInteractions'];
@@ -12,7 +13,6 @@ const MAX_TRAIT_LENGTH = 40;
 const MAX_HTTP_IMAGE_URL_LENGTH = 2048;
 const MAX_DATA_IMAGE_LENGTH = Math.floor(1.5 * 1024 * 1024);
 const MAX_STAT_DELTA = 5;
-const MAX_LIST_LIMIT = 100;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -57,7 +57,7 @@ class CatService {
     return normalized;
   }
 
-  list(query = {}) {
+  filterAndSort(query = {}) {
     let cats = this.readCats();
     const keyword = typeof query.keyword === 'string' ? query.keyword.trim().toLowerCase() : '';
     const trait = typeof query.trait === 'string' ? query.trait.trim() : '';
@@ -89,15 +89,21 @@ class CatService {
       });
     }
 
-    // 可选分页：请求带 limit 时生效，上限 100，避免一次性导出全量数据
-    const limit = Number(query.limit);
-    if (Number.isInteger(limit) && limit > 0) {
-      const offsetValue = Number(query.offset);
-      const offset = Number.isInteger(offsetValue) && offsetValue > 0 ? offsetValue : 0;
-      cats = cats.slice(offset, offset + Math.min(limit, MAX_LIST_LIMIT));
-    }
-
     return cats;
+  }
+
+  // 内部统计、归属校验等场景仍需完整数据；显式传入分页参数时才截断。
+  list(query = {}) {
+    const cats = this.filterAndSort(query);
+    if (query.limit !== undefined || query.offset !== undefined) {
+      return paginateList(cats, query).items;
+    }
+    return cats;
+  }
+
+  // API 列表始终使用默认上限，并返回分页元数据。
+  listPage(query = {}) {
+    return paginateList(this.filterAndSort(query), query);
   }
 
   getById(id) {
@@ -113,6 +119,7 @@ class CatService {
       const cats = this.readCats();
       const now = new Date().toISOString();
       const data = this.validatePayload(payload, { partial: false });
+      const uploadedByUser = payload.uploadedByUser !== false;
       const cat = this.normalizeCat({
         id: this.generateId(),
         ...data,
@@ -121,9 +128,9 @@ class CatService {
         shares: 0,
         views: 0,
         gameInteractions: 0,
-        uploadedByUser: true,
-        uploaderId: payload.uploaderId || undefined,
-        uploaderName: payload.uploaderName || undefined,
+        uploadedByUser,
+        uploaderId: uploadedByUser ? payload.uploaderId || undefined : undefined,
+        uploaderName: uploadedByUser ? payload.uploaderName || undefined : undefined,
         createdAt: now,
         updatedAt: now
       });

@@ -3,13 +3,11 @@ const { after, before, describe, it } = require('node:test');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const sharp = require('sharp');
 
 process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'test-admin-password';
 
 const { createApp } = require('../server');
-
-// 最小可用的 PNG 文件头，用于验证魔数校验
-const PNG_HEADER = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
 
 describe('P2 security hardening', () => {
   let tempDir;
@@ -20,8 +18,18 @@ describe('P2 security hardening', () => {
   let server;
   let baseUrl;
   let token;
+  let validPng;
 
   before(async () => {
+    validPng = await sharp({
+      create: {
+        width: 4,
+        height: 4,
+        channels: 4,
+        background: { r: 255, g: 0, b: 0, alpha: 1 }
+      }
+    }).png().toBuffer();
+
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cat-p2-'));
     catsFile = path.join(tempDir, 'cats.json');
     usersFile = path.join(tempDir, 'users.json');
@@ -99,11 +107,11 @@ describe('P2 security hardening', () => {
     assert.equal(body.success, true);
   });
 
-  it('accepts real images, rejects disguised content and disallowed types', async () => {
+  it('re-encodes real images and rejects disguised content', async () => {
     const authHeaders = { authorization: `Bearer ${token}` };
 
     const valid = new FormData();
-    valid.append('image', new Blob([PNG_HEADER], { type: 'image/png' }), 'cat.png');
+    valid.append('image', new Blob([validPng], { type: 'image/png' }), 'cat.png');
     const uploaded = await fetch(`${baseUrl}/api/upload`, {
       method: 'POST',
       headers: authHeaders,
@@ -111,11 +119,30 @@ describe('P2 security hardening', () => {
     });
     assert.equal(uploaded.status, 201);
     const uploadedBody = await uploaded.json();
-    assert.match(uploadedBody.data.path, /^\/uploads\/\d+-[a-f0-9]{12}\.png$/);
+    assert.match(uploadedBody.data.path, /^\/uploads\/\d+-[a-f0-9]{12}\.webp$/);
 
     const served = await fetch(`${baseUrl}${uploadedBody.data.path}`);
     assert.equal(served.status, 200);
     assert.equal(served.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(served.headers.get('content-type') || '', /image\/webp/);
+
+    const storedPath = path.join(uploadDir, path.basename(uploadedBody.data.path));
+    const stored = fs.readFileSync(storedPath);
+    assert.equal((await sharp(stored).metadata()).format, 'webp');
+    assert.equal(stored.includes(Buffer.from('<script>')), false);
+
+    const polyglot = new FormData();
+    polyglot.append('image', new Blob([
+      Buffer.concat([validPng, Buffer.from('<script>alert(1)</script>')])
+    ], { type: 'image/png' }), 'polyglot.png');
+    const sanitized = await fetch(`${baseUrl}/api/upload`, {
+      method: 'POST', headers: authHeaders, body: polyglot
+    });
+    assert.equal(sanitized.status, 201);
+    const sanitizedBody = await sanitized.json();
+    const sanitizedStored = fs.readFileSync(path.join(uploadDir, path.basename(sanitizedBody.data.path)));
+    assert.equal((await sharp(sanitizedStored).metadata()).format, 'webp');
+    assert.equal(sanitizedStored.includes(Buffer.from('<script>')), false);
 
     const disguised = new FormData();
     disguised.append('image', new Blob(['<html><script>alert(1)</script></html>'], { type: 'image/png' }), 'evil.png');
@@ -124,6 +151,13 @@ describe('P2 security hardening', () => {
     });
     assert.equal(rejected.status, 400);
 
+    const truncated = new FormData();
+    truncated.append('image', new Blob([validPng.subarray(0, 20)], { type: 'image/png' }), 'truncated.png');
+    const rejectedTruncated = await fetch(`${baseUrl}/api/upload`, {
+      method: 'POST', headers: authHeaders, body: truncated
+    });
+    assert.equal(rejectedTruncated.status, 400);
+
     const svg = new FormData();
     svg.append('image', new Blob(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], { type: 'image/svg+xml' }), 'x.svg');
     const rejectedSvg = await fetch(`${baseUrl}/api/upload`, {
@@ -131,7 +165,7 @@ describe('P2 security hardening', () => {
     });
     assert.equal(rejectedSvg.status, 400);
 
-    assert.equal(fs.readdirSync(uploadDir).length, 1);
+    assert.equal(fs.readdirSync(uploadDir).length, 2);
   });
 
   it('enforces field length limits on register, login and comments', async () => {

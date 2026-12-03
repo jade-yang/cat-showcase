@@ -16,6 +16,7 @@ describe('P1 security regressions', () => {
   let usersFile;
   let server;
   let baseUrl;
+  let adminPassword = process.env.ADMIN_PASSWORD;
 
   before(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cat-p1-'));
@@ -72,16 +73,131 @@ describe('P1 security regressions', () => {
   }
 
   async function loginAsAdmin() {
-    const { body } = await request('/api/auth/login', {
+    let login = await request('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username: 'admin', password: process.env.ADMIN_PASSWORD })
+      body: JSON.stringify({ username: 'admin', password: adminPassword })
     });
-    return body.data && body.data.token;
+    assert.equal(login.response.status, 200);
+
+    if (login.body.data.user.mustChangePassword) {
+      const newPassword = 'test-admin-password-2';
+      const change = await request('/api/admin/change-password', {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${login.body.data.token}` },
+        body: JSON.stringify({
+          oldPassword: adminPassword,
+          newPassword,
+          confirmPassword: newPassword
+        })
+      });
+      assert.equal(change.response.status, 200);
+      adminPassword = newPassword;
+      login = await request('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: 'admin', password: adminPassword })
+      });
+      assert.equal(login.response.status, 200);
+    }
+
+    return login.body.data && login.body.data.token;
   }
 
   function readTokens() {
     return JSON.parse(fs.readFileSync(path.join(tempDir, 'tokens.json'), 'utf8'));
   }
+
+  it('forces the initial admin password change before protected APIs', async () => {
+    const isolatedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cat-p1-initial-admin-'));
+    const app = createApp({
+      dataFile: path.join(isolatedDir, 'cats.json'),
+      usersFile: path.join(isolatedDir, 'users.json'),
+      staticDir: tempDir,
+      uploadDir: path.join(isolatedDir, 'uploads'),
+      seedData: []
+    });
+    const isolatedServer = app.listen(0);
+    await new Promise((resolve) => isolatedServer.once('listening', resolve));
+    const isolatedBase = `http://127.0.0.1:${isolatedServer.address().port}`;
+    const call = async (pathname, options = {}) => {
+      const response = await fetch(`${isolatedBase}${pathname}`, {
+        ...options,
+        headers: {
+          'content-type': 'application/json',
+          ...(options.headers || {})
+        }
+      });
+      const text = await response.text();
+      let body = null;
+      try { body = JSON.parse(text); } catch (error) { /* 非 JSON */ }
+      return { response, body };
+    };
+
+    try {
+      const login = await call('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: 'admin', password: process.env.ADMIN_PASSWORD })
+      });
+      assert.equal(login.response.status, 200);
+      assert.equal(login.body.data.user.mustChangePassword, true);
+      const initialToken = login.body.data.token;
+      const authHeaders = { authorization: `Bearer ${initialToken}` };
+
+      const blockedStats = await call('/api/admin/stats', { headers: authHeaders });
+      assert.equal(blockedStats.response.status, 403);
+      assert.equal(blockedStats.body.code, 'PASSWORD_CHANGE_REQUIRED');
+
+      const me = await call('/api/auth/me', { headers: authHeaders });
+      assert.equal(me.response.status, 200);
+      assert.equal(me.body.data.user.mustChangePassword, true);
+
+      const blockedCreate = await call('/api/cats', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ name: ' blocked ', breed: 'x', age: 1, traits: ['t'] })
+      });
+      assert.equal(blockedCreate.response.status, 403);
+
+      const wrongOldPassword = await call('/api/admin/change-password', {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({
+          oldPassword: 'wrong-password',
+          newPassword: 'new-admin-password',
+          confirmPassword: 'new-admin-password'
+        })
+      });
+      assert.equal(wrongOldPassword.response.status, 400);
+
+      const newPassword = 'new-admin-password';
+      const changed = await call('/api/admin/change-password', {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({
+          oldPassword: process.env.ADMIN_PASSWORD,
+          newPassword,
+          confirmPassword: newPassword
+        })
+      });
+      assert.equal(changed.response.status, 200);
+
+      const oldSession = await call('/api/auth/me', { headers: authHeaders });
+      assert.equal(oldSession.response.status, 401);
+
+      const relogin = await call('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: 'admin', password: newPassword })
+      });
+      assert.equal(relogin.response.status, 200);
+      assert.equal(relogin.body.data.user.mustChangePassword, false);
+      const stats = await call('/api/admin/stats', {
+        headers: { authorization: `Bearer ${relogin.body.data.token}` }
+      });
+      assert.equal(stats.response.status, 200);
+    } finally {
+      await new Promise((resolve) => isolatedServer.close(resolve));
+      fs.rmSync(isolatedDir, { recursive: true, force: true });
+    }
+  });
 
   it('stores only hashed tokens with an expiry, never plaintext', async () => {
     const account = await register('tokenuser');

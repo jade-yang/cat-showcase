@@ -53,7 +53,15 @@ describe('cats API', () => {
   before(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cat-api-'));
     dataFile = path.join(tempDir, 'cats.json');
-    const app = createApp({ dataFile, seedData: seedCats, staticDir: tempDir, uploadDir: path.join(tempDir, 'uploads'), bypassAuth: true });
+    const app = createApp({
+      dataFile,
+      usersFile: path.join(tempDir, 'users.json'),
+      commentsFile: path.join(tempDir, 'comments.json'),
+      seedData: seedCats,
+      staticDir: tempDir,
+      uploadDir: path.join(tempDir, 'uploads'),
+      bypassAuth: true
+    });
     server = app.listen(0);
     await new Promise((resolve) => server.once('listening', resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;

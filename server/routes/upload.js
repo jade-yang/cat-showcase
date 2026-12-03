@@ -3,8 +3,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const multer = require('multer');
+const sharp = require('sharp');
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_IMAGE_DIMENSION = 4096;
+const MAX_INPUT_PIXELS = 40_000_000;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 /**
@@ -33,6 +36,34 @@ function detectImageType(buffer) {
   return null;
 }
 
+async function reencodeImage(buffer) {
+  const image = sharp(buffer, {
+    limitInputPixels: MAX_INPUT_PIXELS,
+    pages: 1,
+    failOn: 'error'
+  });
+  const metadata = await image.metadata();
+  if (!metadata || !['jpeg', 'png', 'webp'].includes(metadata.format)) {
+    throw new Error('不支持的图片格式');
+  }
+
+  const { data, info } = await image
+    .rotate()
+    .resize({
+      width: MAX_IMAGE_DIMENSION,
+      height: MAX_IMAGE_DIMENSION,
+      fit: 'inside',
+      withoutEnlargement: true
+    })
+    .webp({ quality: 82, effort: 4 })
+    .toBuffer({ resolveWithObject: true });
+
+  if (!data.length || info.size > MAX_FILE_SIZE) {
+    throw new Error('图片处理后超出大小限制');
+  }
+  return { data, ext: '.webp', mime: 'image/webp' };
+}
+
 function createUploadRouter(uploadDir, auth, options = {}) {
   fs.mkdirSync(uploadDir, { recursive: true });
   const uploadLimiter = options.uploadLimiter;
@@ -55,7 +86,7 @@ function createUploadRouter(uploadDir, auth, options = {}) {
   const guards = uploadLimiter ? [auth.required, uploadLimiter] : [auth.required];
 
   router.post('/', ...guards, (req, res, next) => {
-    upload.single('image')(req, res, (error) => {
+    upload.single('image')(req, res, async (error) => {
       if (error) {
         error.status = 400;
         if (error.code === 'LIMIT_FILE_SIZE') {
@@ -76,10 +107,18 @@ function createUploadRouter(uploadDir, auth, options = {}) {
         return;
       }
 
-      // 文件名与扩展名完全由服务端生成，与客户端原始文件名无关
-      const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${detected.ext}`;
+      let reencoded;
       try {
-        fs.writeFileSync(path.join(uploadDir, filename), req.file.buffer, { mode: 0o644 });
+        reencoded = await reencodeImage(req.file.buffer);
+      } catch (reencodeError) {
+        res.status(400).json({ success: false, message: '图片内容无效、尺寸过大或处理后超出限制' });
+        return;
+      }
+
+      // 文件名与扩展名完全由服务端生成；只落盘重编码后的 WebP，不保留原始字节
+      const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${reencoded.ext}`;
+      try {
+        fs.writeFileSync(path.join(uploadDir, filename), reencoded.data, { mode: 0o644 });
       } catch (writeError) {
         console.error(writeError);
         res.status(500).json({ success: false, message: '图片保存失败' });

@@ -227,6 +227,10 @@
       updateAuthUI();
       showToastMsg('登录成功！欢迎回来，' + data.user.displayName, 'success');
       window.dispatchEvent(new CustomEvent('authLogin', { detail: data }));
+      if (data.user.mustChangePassword) {
+        showToastMsg('首次登录请先修改初始密码', 'info');
+        window.location.href = '/admin';
+      }
     } catch (error) {
       showAuthError(error.message, errorEl);
     }

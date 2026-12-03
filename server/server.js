@@ -16,6 +16,7 @@ const { CommentService } = require('./services/commentService');
 const { createAuthMiddleware } = require('./middleware/auth');
 const { createRateLimiter } = require('./middleware/rateLimit');
 const { securityHeaders } = require('./middleware/securityHeaders');
+const { paginateList } = require('./utils/pagination');
 
 const projectRoot = path.resolve(__dirname, '..');
 const dataDir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
@@ -230,7 +231,8 @@ function createApp(options = {}) {
   });
   app.get('/api/users/me/cats', auth.required, (req, res) => {
     const cats = catService.list().filter(c => c.uploaderId === req.user.id);
-    res.json({ success: true, data: cats });
+    const page = paginateList(cats, req.query);
+    res.json({ success: true, data: page.items, pagination: page.pagination });
   });
 
   // 首页仅对根路径提供；未知路径交给统一 404，避免把任意路径都回成首页

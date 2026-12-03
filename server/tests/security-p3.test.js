@@ -53,10 +53,29 @@ describe('P3 low-risk hardening', () => {
     });
     token = registered.body.data.token;
 
-    const adminLogin = await request('/api/auth/login', {
+    let adminPassword = process.env.ADMIN_PASSWORD;
+    let adminLogin = await request('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username: 'admin', password: process.env.ADMIN_PASSWORD })
+      body: JSON.stringify({ username: 'admin', password: adminPassword })
     });
+    if (adminLogin.body.data.user.mustChangePassword) {
+      const newPassword = 'test-admin-password-2';
+      const changed = await request('/api/admin/change-password', {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${adminLogin.body.data.token}` },
+        body: JSON.stringify({
+          oldPassword: adminPassword,
+          newPassword,
+          confirmPassword: newPassword
+        })
+      });
+      assert.equal(changed.response.status, 200);
+      adminPassword = newPassword;
+      adminLogin = await request('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: 'admin', password: adminPassword })
+      });
+    }
     adminToken = adminLogin.body.data.token;
     adminCookie = (adminLogin.response.headers.getSetCookie() || [])
       .find((cookie) => cookie.startsWith('admin_page='));
@@ -135,6 +154,7 @@ describe('P3 low-risk hardening', () => {
     const limited = await request('/api/cats?limit=1');
     assert.equal(limited.response.status, 200);
     assert.equal(limited.body.data.length, 1);
+    assert.deepEqual(limited.body.pagination, { limit: 1, offset: 0, total: 2, hasMore: true });
 
     const created = await request('/api/cats', {
       method: 'POST',
@@ -145,16 +165,75 @@ describe('P3 low-risk hardening', () => {
 
     const all = await request('/api/cats');
     assert.equal(all.body.data.length, 3);
+    assert.deepEqual(all.body.pagination, { limit: 100, offset: 0, total: 3, hasMore: false });
 
     const offset = await request('/api/cats?limit=1&offset=1');
     assert.equal(offset.body.data.length, 1);
     assert.notEqual(offset.body.data[0].id, limited.body.data[0].id);
+    assert.deepEqual(offset.body.pagination, { limit: 1, offset: 1, total: 3, hasMore: true });
 
     const users = await request('/api/admin/users?limit=1', {
       headers: { authorization: `Bearer ${adminToken}` }
     });
     assert.equal(users.response.status, 200);
     assert.equal(users.body.data.length, 1);
+    assert.deepEqual(users.body.pagination, { limit: 1, offset: 0, total: 2, hasMore: true });
+  });
+
+  it('enforces the default page size for cat and user lists', async () => {
+    const originalCats = fs.readFileSync(catsFile, 'utf8');
+    const originalUsers = fs.readFileSync(usersFile, 'utf8');
+    try {
+      const manyCats = Array.from({ length: 105 }, (_, index) => ({
+        id: `cat-page-${index}`,
+        name: `Cat ${index}`,
+        breed: 'x',
+        age: 1,
+        traits: ['t'],
+        uploadedByUser: false
+      }));
+      fs.writeFileSync(catsFile, JSON.stringify(manyCats));
+
+      const cats = await request('/api/cats');
+      assert.equal(cats.body.data.length, 100);
+      assert.deepEqual(cats.body.pagination, { limit: 100, offset: 0, total: 105, hasMore: true });
+
+      const tail = await request('/api/cats?offset=100');
+      assert.equal(tail.body.data.length, 5);
+      assert.deepEqual(tail.body.pagination, { limit: 100, offset: 100, total: 105, hasMore: false });
+
+      const capped = await request('/api/cats?limit=999');
+      assert.equal(capped.body.data.length, 100);
+      assert.equal(capped.body.pagination.limit, 100);
+
+      const adminCats = await request('/api/admin/cats', {
+        headers: { authorization: `Bearer ${adminToken}` }
+      });
+      assert.equal(adminCats.body.data.length, 100);
+      assert.equal(adminCats.body.pagination.total, 105);
+
+      const users = JSON.parse(originalUsers);
+      for (let index = 0; index < 105; index += 1) {
+        users.push({
+          id: `user-page-${index}`,
+          username: `pageuser${index}`,
+          displayName: `Page User ${index}`,
+          email: `page${index}@example.com`,
+          role: 'user',
+          createdAt: new Date(2026, 0, index + 1).toISOString()
+        });
+      }
+      fs.writeFileSync(usersFile, JSON.stringify(users));
+
+      const userPage = await request('/api/admin/users', {
+        headers: { authorization: `Bearer ${adminToken}` }
+      });
+      assert.equal(userPage.body.data.length, 100);
+      assert.deepEqual(userPage.body.pagination, { limit: 100, offset: 0, total: 107, hasMore: true });
+    } finally {
+      fs.writeFileSync(catsFile, originalCats);
+      fs.writeFileSync(usersFile, originalUsers);
+    }
   });
 
   it('clears stale locks left by a crashed process', async () => {

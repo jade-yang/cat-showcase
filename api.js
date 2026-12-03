@@ -6,7 +6,7 @@
         return token ? { 'Authorization': 'Bearer ' + token } : {};
     }
 
-    async function request(path, options) {
+    async function requestBody(path, options) {
         var authHeaders = getAuthHeaders();
         var mergedOptions = { ...options, headers: { ...authHeaders, ...(options && options.headers || {}) } };
         const response = await fetch(API_BASE + path, mergedOptions);
@@ -25,7 +25,33 @@
             throw new Error(message);
         }
 
+        return body;
+    }
+
+    async function request(path, options) {
+        const body = await requestBody(path, options);
         return body.data;
+    }
+
+    async function getAllPages(path, params) {
+        const query = new URLSearchParams();
+        Object.entries(params || {}).forEach(([key, value]) => {
+            if (value !== undefined && value !== null && value !== '') query.set(key, value);
+        });
+        query.set('limit', '100');
+
+        const items = [];
+        let offset = 0;
+        while (true) {
+            query.set('offset', String(offset));
+            const separator = path.includes('?') ? '&' : '?';
+            const body = await requestBody(path + separator + query.toString());
+            const page = Array.isArray(body.data) ? body.data : [];
+            items.push(...page);
+            if (!body.pagination || !body.pagination.hasMore || page.length === 0) break;
+            offset += page.length;
+        }
+        return items;
     }
 
     function buildQuery(params) {
@@ -41,7 +67,10 @@
 
     window.CatApi = {
         getCats(params) {
-            return request('/api/cats' + buildQuery(params));
+            if (params && (params.limit !== undefined || params.offset !== undefined)) {
+                return request('/api/cats' + buildQuery(params));
+            }
+            return getAllPages('/api/cats', params);
         },
         getCat(id) {
             return request('/api/cats/' + encodeURIComponent(id));
@@ -96,8 +125,11 @@
         deleteComment(commentId) {
             return request('/api/comments/' + encodeURIComponent(commentId), { method: 'DELETE' });
         },
-        getMyCats() {
-            return request('/api/users/me/cats');
+        getMyCats(params) {
+            if (params && (params.limit !== undefined || params.offset !== undefined)) {
+                return request('/api/users/me/cats' + buildQuery(params));
+            }
+            return getAllPages('/api/users/me/cats', params);
         }
     };
 })();

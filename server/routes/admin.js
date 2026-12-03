@@ -1,5 +1,6 @@
 const express = require('express');
 const { checkAdmin } = require('../middleware/checkAdmin');
+const { paginateList } = require('../utils/pagination');
 
 function httpError(status, message) {
   const error = new Error(message);
@@ -18,10 +19,10 @@ function createAdminRouter(catService, commentService, userService, auth) {
   router.use(auth.required);
   router.use(checkAdmin);
 
-  // GET /api/admin/cats - 列出所有猫咪（管理员视角，返回完整数据）
+  // GET /api/admin/cats - 管理员猫咪列表（默认每页 100 条）
   router.get('/cats', (req, res) => {
-    const cats = catService.list(req.query);
-    res.json({ success: true, data: cats });
+    const page = catService.listPage(req.query);
+    res.json({ success: true, data: page.items, pagination: page.pagination });
   });
 
   // POST /api/admin/cats - 管理员新增猫咪
@@ -35,6 +36,7 @@ function createAdminRouter(catService, commentService, userService, auth) {
       delete payload.uploaderId;
       delete payload.uploaderName;
     } else {
+      payload.uploadedByUser = true;
       payload.uploaderId = uploaderId || req.user.id;
       payload.uploaderName = uploaderName || req.user.displayName;
     }
@@ -184,15 +186,8 @@ function createAdminRouter(catService, commentService, userService, auth) {
       return order === 'asc' ? r : -r;
     });
 
-    // 可选分页：带 limit 时生效，上限 100
-    const limit = Number(req.query.limit);
-    if (Number.isInteger(limit) && limit > 0) {
-      const offsetValue = Number(req.query.offset);
-      const offset = Number.isInteger(offsetValue) && offsetValue > 0 ? offsetValue : 0;
-      list = list.slice(offset, offset + Math.min(limit, 100));
-    }
-
-    res.json({ success: true, data: list });
+    const page = paginateList(list, req.query);
+    res.json({ success: true, data: page.items, pagination: page.pagination });
   });
 
   // GET /api/admin/users/:id - 单个用户详情

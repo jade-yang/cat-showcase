@@ -20,7 +20,8 @@ function createCatsRouter(catService, auth, options = {}) {
   const statsGuards = statsLimiter ? [auth.required, statsLimiter] : [auth.required];
 
   router.get('/', (req, res) => {
-    res.json({ success: true, data: catService.list(req.query) });
+    const page = catService.listPage(req.query);
+    res.json({ success: true, data: page.items, pagination: page.pagination });
   });
 
   router.get('/:id', (req, res) => {
@@ -31,6 +32,7 @@ function createCatsRouter(catService, auth, options = {}) {
   router.post('/', auth.required, (req, res) => {
     const payload = {
       ...req.body,
+      uploadedByUser: true,
       uploaderId: req.user.id,
       uploaderName: req.user.displayName
     };

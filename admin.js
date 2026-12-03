@@ -13,6 +13,7 @@
   var currentSort = 'createdAt-desc';
   var editingCatId = null;
   var deletingCatId = null;
+  var forcePasswordChange = false;
 
   // ===== API 辅助 =====
   function getAuthToken() {
@@ -38,6 +39,28 @@
       throw new Error(data.message || '请求失败 (' + resp.status + ')');
     }
     return data;
+  }
+
+  async function apiRequestAllPages(path, params) {
+    var query = new URLSearchParams();
+    Object.entries(params || {}).forEach(function (entry) {
+      if (entry[1] !== undefined && entry[1] !== null && entry[1] !== '') {
+        query.set(entry[0], entry[1]);
+      }
+    });
+    query.set('limit', '100');
+
+    var items = [];
+    var offset = 0;
+    while (true) {
+      query.set('offset', String(offset));
+      var resp = await apiRequest(path + '?' + query.toString());
+      var page = Array.isArray(resp.data) ? resp.data : [];
+      items = items.concat(page);
+      if (!resp.pagination || !resp.pagination.hasMore || page.length === 0) break;
+      offset += page.length;
+    }
+    return items;
   }
 
   // ===== Toast =====
@@ -86,8 +109,7 @@
   // ===== 加载猫咪数据 =====
   async function loadCats() {
     try {
-      var resp = await apiRequest('/api/admin/cats');
-      allCats = resp.data || [];
+      allCats = await apiRequestAllPages('/api/admin/cats');
       renderStats();
       renderTable();
     } catch (error) {
@@ -396,7 +418,14 @@
   }
 
   // ===== 修改密码 =====
-  function openPasswordModal() {
+  function openPasswordModal(forced) {
+    forcePasswordChange = forced === true;
+    document.getElementById('passwordModalTitle').textContent = forcePasswordChange
+      ? '首次登录：请修改初始密码'
+      : '🔒 修改密码';
+    document.getElementById('pwForcedNotice').style.display = forcePasswordChange ? 'block' : 'none';
+    document.getElementById('passwordModalClose').style.display = forcePasswordChange ? 'none' : '';
+    document.getElementById('pwCancelBtn').style.display = forcePasswordChange ? 'none' : '';
     document.getElementById('passwordModal').classList.add('active');
     document.getElementById('oldPassword').value = '';
     document.getElementById('newPassword').value = '';
@@ -406,6 +435,7 @@
   }
 
   function closePasswordModal() {
+    if (forcePasswordChange) return;
     document.getElementById('passwordModal').classList.remove('active');
   }
 
@@ -452,6 +482,7 @@
         return;
       }
       showToast('密码修改成功，请重新登录', 'success');
+      forcePasswordChange = false;
       closePasswordModal();
       // 清除登录态，跳转首页
       setTimeout(function () {
@@ -478,9 +509,10 @@
 
   async function loadUsers() {
     try {
-      var q = userSearch ? '?keyword=' + encodeURIComponent(userSearch) + '&sort=' + userSort : '?sort=' + userSort;
-      var resp = await apiRequest('/api/admin/users' + q);
-      allUsers = resp.data || [];
+      allUsers = await apiRequestAllPages('/api/admin/users', {
+        keyword: userSearch,
+        sort: userSort
+      });
       renderUserTable();
     } catch (e) {
       showToast('加载用户失败', 'error');
@@ -664,7 +696,9 @@
     });
 
     // 修改密码
-    document.getElementById('navChangePwdBtn').addEventListener('click', openPasswordModal);
+    document.getElementById('navChangePwdBtn').addEventListener('click', function () {
+      openPasswordModal(false);
+    });
     document.getElementById('passwordForm').addEventListener('submit', submitPasswordChange);
     document.getElementById('passwordModalClose').addEventListener('click', closePasswordModal);
     document.getElementById('pwCancelBtn').addEventListener('click', closePasswordModal);
@@ -811,6 +845,16 @@
     if (!checkAuth()) return;
 
     setupEvents();
+    try {
+      var me = await apiRequest('/api/auth/me');
+      if (me.data && me.data.user && me.data.user.mustChangePassword) {
+        openPasswordModal(true);
+        return;
+      }
+    } catch (error) {
+      redirectToHome('登录已过期，请重新登录');
+      return;
+    }
     await loadCats();
   }
 

@@ -1,3 +1,9 @@
+const PASSWORD_CHANGE_ALLOWED_PATHS = new Set([
+  '/api/auth/me',
+  '/api/auth/logout',
+  '/api/admin/change-password'
+]);
+
 function createAuthMiddleware(userService, bypassAuth = false) {
   function required(req, res, next) {
     if (bypassAuth) {
@@ -18,6 +24,16 @@ function createAuthMiddleware(userService, bypassAuth = false) {
     const user = userService.getUserByToken(token);
     if (!user) {
       res.status(401).json({ success: false, message: '登录已过期，请重新登录' });
+      return;
+    }
+
+    const pathname = (req.originalUrl || req.url || '').split('?')[0];
+    if (user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED_PATHS.has(pathname)) {
+      res.status(403).json({
+        success: false,
+        code: 'PASSWORD_CHANGE_REQUIRED',
+        message: '请先修改初始密码后再使用其他功能'
+      });
       return;
     }
 

@@ -310,11 +310,26 @@ class UserService {
     const existing = users.find(u => u.username === username);
 
     if (existing) {
+      let changed = false;
       if (existing.role !== 'admin') {
         existing.role = 'admin';
+        changed = true;
+      }
+      // 升级时若管理员仍在使用环境变量中的初始密码，也要求首次登录改密。
+      if (existing.mustChangePassword === undefined && process.env.ADMIN_PASSWORD) {
+        try {
+          if (this.verifyPassword(process.env.ADMIN_PASSWORD, existing.passwordHash)) {
+            existing.mustChangePassword = true;
+            changed = true;
+          }
+        } catch (error) {
+          // 历史异常哈希不阻塞启动，由登录流程拒绝无效凭据。
+        }
+      }
+      if (changed) {
         existing.updatedAt = new Date().toISOString();
         this.writeUsers(users);
-        console.log('[admin] 管理员账号权限已修正');
+        console.log('[admin] 管理员账号安全状态已更新');
       }
       return;
     }
@@ -335,6 +350,7 @@ class UserService {
       passwordHash: this.hashPassword(password),
       avatar: '',
       role: 'admin',
+      mustChangePassword: true,
       createdAt: now,
       updatedAt: now
     };
@@ -358,6 +374,7 @@ class UserService {
         throw err;
       }
       users[index].passwordHash = newHashedPassword;
+      users[index].mustChangePassword = false;
       users[index].updatedAt = new Date().toISOString();
       this.writeUsers(users);
     });
