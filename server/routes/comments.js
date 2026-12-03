@@ -13,7 +13,7 @@ function createCommentsRouter(commentService, auth) {
   router.post('/cats/:catId/comments', auth.required, (req, res) => {
     const { content } = req.body || {};
 
-    if (!content || !content.trim()) {
+    if (typeof content !== 'string' || !content.trim()) {
       res.status(400).json({ success: false, message: '评论内容不能为空' });
       return;
     }

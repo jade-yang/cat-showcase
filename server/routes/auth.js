@@ -14,12 +14,24 @@ function createAuthRouter(userService, auth, options = {}) {
   router.post('/register', registerLimiter || passThrough, (req, res) => {
     const { username, displayName, email, password } = req.body || {};
 
-    if (!username || !username.trim()) {
+    if (typeof username !== 'string' || !username.trim()) {
       res.status(400).json({ success: false, message: '用户名不能为空' });
       return;
     }
-    if (!email || !email.trim()) {
+    if (username.trim().length > 32) {
+      res.status(400).json({ success: false, message: '用户名不能超过 32 个字符' });
+      return;
+    }
+    if (displayName !== undefined && (typeof displayName !== 'string' || displayName.trim().length > 40)) {
+      res.status(400).json({ success: false, message: '昵称不能超过 40 个字符' });
+      return;
+    }
+    if (typeof email !== 'string' || !email.trim()) {
       res.status(400).json({ success: false, message: '邮箱不能为空' });
+      return;
+    }
+    if (email.trim().length > 254) {
+      res.status(400).json({ success: false, message: '邮箱格式不正确' });
       return;
     }
     const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,8 +39,12 @@ function createAuthRouter(userService, auth, options = {}) {
       res.status(400).json({ success: false, message: '邮箱格式不正确' });
       return;
     }
-    if (!password || password.length < 6) {
+    if (typeof password !== 'string' || password.length < 6) {
       res.status(400).json({ success: false, message: '密码至少需要6位' });
+      return;
+    }
+    if (password.length > 128) {
+      res.status(400).json({ success: false, message: '密码不能超过128位' });
       return;
     }
 
@@ -52,13 +68,21 @@ function createAuthRouter(userService, auth, options = {}) {
     (req, res) => {
       const { email, username, password } = req.body || {};
 
-      const credential = (email || username || '').trim();
+      const credential = typeof (email || username) === 'string' ? (email || username).trim() : '';
       if (!credential) {
         res.status(400).json({ success: false, message: '请提供邮箱或用户名' });
         return;
       }
-      if (!password) {
+      if (credential.length > 254) {
+        res.status(400).json({ success: false, message: '邮箱或用户名过长' });
+        return;
+      }
+      if (typeof password !== 'string' || !password) {
         res.status(400).json({ success: false, message: '密码不能为空' });
+        return;
+      }
+      if (password.length > 128) {
+        res.status(400).json({ success: false, message: '密码不能超过128位' });
         return;
       }
 

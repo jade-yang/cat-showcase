@@ -189,7 +189,7 @@
         ? '<span class="source-tag source-user">用户</span>'
         : '<span class="source-tag source-system">系统</span>';
       var imgHTML = cat.img
-        ? '<img class="cat-thumb" src="' + esc(cat.img) + '" alt="' + esc(cat.name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+        ? '<img class="cat-thumb" src="' + esc(cat.img) + '" alt="' + esc(cat.name) + '">' +
           '<div class="cat-thumb-placeholder" style="display:none">🐱</div>'
         : '<div class="cat-thumb-placeholder">🐱</div>';
 
@@ -797,6 +797,14 @@
   }
 
   // ===== 初始化 =====
+  // 缩略图加载失败时隐藏图片、显示占位（替代内联 onerror，满足 CSP）
+  document.addEventListener('error', function (event) {
+    var img = event.target;
+    if (!img || img.tagName !== 'IMG' || !img.classList || !img.classList.contains('cat-thumb')) return;
+    img.style.display = 'none';
+    if (img.nextElementSibling) img.nextElementSibling.style.display = 'flex';
+  }, true);
+
   async function init() {
     initTheme();
 

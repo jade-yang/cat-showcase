@@ -18,7 +18,8 @@ class CommentService {
   readComments() {
     try {
       const raw = fs.readFileSync(this.dataFile, 'utf8');
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
       return [];
     }

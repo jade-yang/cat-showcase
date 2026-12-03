@@ -9,6 +9,7 @@ const SORT_FIELDS = new Set(['name', 'age', 'likes', 'createdAt', 'exp']);
 const MAX_TRAITS = 12;
 const MAX_TRAIT_LENGTH = 40;
 const MAX_HTTP_IMAGE_URL_LENGTH = 2048;
+const MAX_DATA_IMAGE_LENGTH = Math.floor(1.5 * 1024 * 1024);
 const MAX_STAT_DELTA = 5;
 
 class HttpError extends Error {
@@ -310,7 +311,7 @@ function isValidImageReference(value) {
   // http(s) 地址：拒绝引号、尖括号、反斜杠与控制字符，并限制长度
   if (/^https?:\/\/[^\s"'<>`\\]+$/i.test(text) && text.length <= MAX_HTTP_IMAGE_URL_LENGTH) return true;
   if (/^\/uploads\/[A-Za-z0-9._-]+$/i.test(text)) return true;
-  if (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(text) && text.length <= 7 * 1024 * 1024) return true;
+  if (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(text) && text.length <= MAX_DATA_IMAGE_LENGTH) return true;
   return false;
 }
 

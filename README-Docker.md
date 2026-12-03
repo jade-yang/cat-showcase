@@ -14,15 +14,19 @@ cd cat-showcase
 
 # 2. 复制并编辑环境变量
 cp .env.example .env
-nano .env    # 修改 ADMIN_PASSWORD 和 JWT_SECRET！
+nano .env    # 修改 ADMIN_PASSWORD；反向代理后部署时设置 TRUST_PROXY=1
 
-# 3. 构建并启动
+# 3. Linux 宿主机首次部署/升级前，把数据目录交给容器内的 node 用户（uid 1000）
+sudo mkdir -p server/data server/uploads
+sudo chown -R 1000:1000 server/data server/uploads
+
+# 4. 构建并启动
 docker compose up -d --build
 
-# 4. 查看日志确认启动
+# 5. 查看日志确认启动
 docker compose logs -f
 
-# 5. 访问 http://服务器IP:3000
+# 6. 访问 http://服务器IP:3000
 ```
 
 ## 默认管理员
@@ -53,6 +57,9 @@ docker compose down -v         # 停止并删除容器+数据卷（⚠️数据�
 |---------|------|------|
 | `./server/data` | `cats.json` `users.json` `comments.json` `tokens.json` | 核心数据 |
 | `./server/uploads` | 用户上传的图片 | 媒体文件 |
+
+> 容器以非 root 的 `node` 用户（uid 1000）运行，根文件系统只读。宿主机目录所有者必须是 uid 1000：
+> `sudo chown -R 1000:1000 server/data server/uploads`。
 
 重启或重建容器后数据**不会丢失**。
 
@@ -101,15 +108,14 @@ sudo certbot --nginx -d your-domain.com
 
 ## 生产安全建议
 
-1. **必须修改 `ADMIN_PASSWORD`** — 不要使用默认 `admin159`
-2. **必须修改 `JWT_SECRET`** — 生成方式：
-   ```bash
-   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-   ```
-3. **不要提交 `.env`** — 已在 `.gitignore` 中排除
-4. **启用 HTTPS** — 使用 Let's Encrypt + Certbot
-5. **定期备份** — `server/data` 和 `server/uploads`
-6. **限制管理后台访问** — 可通过 Nginx IP 白名单：
+1. **必须设置强 `ADMIN_PASSWORD`** — 未设置时服务拒绝创建管理员账号
+2. **启用 HTTPS** — 使用 Let's Encrypt + Certbot；容器只在 HTTPS 下下发 HSTS
+3. **反向代理后设置 `TRUST_PROXY=1`** — 否则限流取不到真实客户端 IP
+4. **令牌默认 7 天过期**（`TOKEN_TTL_MS`），改密/重置密码/登出会立即撤销
+5. **单实例部署** — 限流与 JSON 文件写入都是进程内实现；多副本部署需改用 Redis/SQLite 等共享存储
+6. **不要提交 `.env`** — 已在 `.gitignore` 中排除
+7. **定期备份** — `server/data` 和 `server/uploads`
+8. **限制管理后台访问** — 可通过 Nginx IP 白名单：
    ```nginx
    location /admin {
        allow 你的IP;

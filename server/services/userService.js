@@ -93,9 +93,9 @@ class UserService {
     const now = new Date().toISOString();
     const user = {
       id: this.generateId(),
-      username: username.trim(),
-      displayName: (displayName || '').trim() || username.trim(),
-      email: emailLower,
+      username: String(username).trim().slice(0, 32),
+      displayName: String(displayName || '').trim().slice(0, 40) || String(username).trim().slice(0, 32),
+      email: emailLower.slice(0, 254),
       passwordHash: this.hashPassword(password),
       avatar: '',
       role: 'user',
@@ -143,8 +143,7 @@ class UserService {
 
     const entry = tokens[index];
     if (!entry.expiresAt || Date.parse(entry.expiresAt) <= Date.now()) {
-      tokens.splice(index, 1);
-      this.writeTokens(tokens);
+      // 读路径不做写操作：过期清理交给启动时 pruneExpiredTokens 与登录时 storeToken
       return null;
     }
 
@@ -226,9 +225,12 @@ class UserService {
 
   storeToken(token, userId) {
     const tokens = this.readTokens();
-    // Remove existing tokens for this user
-    const filtered = tokens.filter(t => t.userId !== userId);
     const now = Date.now();
+    // 同一用户只保留一个会话，并顺手清掉已过期记录，避免文件无限增长
+    const filtered = tokens.filter(t =>
+      t.userId !== userId &&
+      typeof t.expiresAt === 'string' && Date.parse(t.expiresAt) > now
+    );
     filtered.push({
       tokenHash: this.hashToken(token),
       userId,

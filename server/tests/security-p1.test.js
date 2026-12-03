@@ -125,8 +125,17 @@ describe('P1 security regressions', () => {
       });
       assert.equal(me.status, 401);
 
+      // 读路径不再写文件；过期记录在下次登录写入时被清理
+      const relogin = await fetch(`${ttlBase}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'ttl@example.com', password: 'password123' })
+      });
+      assert.equal(relogin.status, 200);
+
       const stored = JSON.parse(fs.readFileSync(path.join(shortDir, 'tokens.json'), 'utf8'));
-      assert.equal(stored.length, 0);
+      assert.equal(stored.length, 1);
+      assert.ok(Date.parse(stored[0].expiresAt) > Date.now());
     } finally {
       await new Promise((resolve) => ttlServer.close(resolve));
       fs.rmSync(shortDir, { recursive: true, force: true });

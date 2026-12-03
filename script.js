@@ -2006,7 +2006,7 @@ function renderAdminTable() {
             <tr>
                 <td>
                     <img class="admin-cat-thumb" src="${escapeHTML(cat.img)}" alt="${escapeHTML(cat.name)}"
-                         onerror="this.src='https://placehold.co/72x54/FFE8E8/FF9B9B?text=${encodeURIComponent(cat.name)}'">
+                         data-fallback-src="${escapeHTML(placeholderUrl(cat.name, 72, 54))}">
                 </td>
                 <td>${escapeHTML(cat.name)}</td>
                 <td>${escapeHTML(cat.breed)}</td>

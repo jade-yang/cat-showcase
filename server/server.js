@@ -15,12 +15,15 @@ const { UserService } = require('./services/userService');
 const { CommentService } = require('./services/commentService');
 const { createAuthMiddleware } = require('./middleware/auth');
 const { createRateLimiter } = require('./middleware/rateLimit');
+const { securityHeaders } = require('./middleware/securityHeaders');
 
 const projectRoot = path.resolve(__dirname, '..');
-const defaultDataFile = path.join(__dirname, 'data', 'cats.json');
-const defaultUsersFile = path.join(__dirname, 'data', 'users.json');
-const defaultCommentsFile = path.join(__dirname, 'data', 'comments.json');
-const defaultUploadDir = path.join(__dirname, 'uploads');
+const dataDir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
+const uploadsRoot = process.env.UPLOAD_DIR ? path.resolve(process.env.UPLOAD_DIR) : path.join(__dirname, 'uploads');
+const defaultDataFile = path.join(dataDir, 'cats.json');
+const defaultUsersFile = path.join(dataDir, 'users.json');
+const defaultCommentsFile = path.join(dataDir, 'comments.json');
+const defaultUploadDir = uploadsRoot;
 
 // 静态服务白名单：只有这些根级前端文件允许公开访问。
 // 不再把整个仓库根交给 express.static，避免 server/data、密钥、内部配置被读取。
@@ -59,7 +62,7 @@ function createApp(options = {}) {
   const usersFile = options.usersFile || defaultUsersFile;
   const catService = new CatService({ dataFile, seedData: options.seedData || [] });
   const userService = new UserService({ dataFile: usersFile, tokenTtlMs: options.tokenTtlMs });
-  const commentService = new CommentService({ dataFile: defaultCommentsFile });
+  const commentService = new CommentService({ dataFile: options.commentsFile || defaultCommentsFile });
   const bypassAuth = options.bypassAuth || false;
   const auth = createAuthMiddleware(userService, bypassAuth);
 
@@ -77,7 +80,13 @@ function createApp(options = {}) {
         return `${req.ip || 'unknown'}:${credential}`;
       }
     }),
-    stats: createRateLimiter({ windowMs: 60 * 1000, max: 120, message: '操作过于频繁，请稍后再试' })
+    stats: createRateLimiter({ windowMs: 60 * 1000, max: 120, message: '操作过于频繁，请稍后再试' }),
+    upload: createRateLimiter({
+      windowMs: 60 * 60 * 1000,
+      max: 30,
+      message: '上传过于频繁，请稍后再试',
+      keyGenerator: (req) => (req.user && req.user.id) || req.ip || 'unknown'
+    })
   };
 
   // 部署在 Nginx 等反向代理之后时设置 TRUST_PROXY=1，限流才能取到真实客户端 IP
@@ -91,9 +100,26 @@ function createApp(options = {}) {
   // 确保管理员账号存在
   userService.ensureAdminUser();
 
-  app.use(cors());
-  app.use(express.json({ limit: '7mb' }));
-  app.use(express.urlencoded({ extended: true }));
+  app.disable('x-powered-by');
+  app.use(securityHeaders());
+
+  // CORS 白名单：默认只允许同源；跨域部署通过 CORS_ORIGINS 显式配置
+  const corsOrigins = String(process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  app.use(cors({
+    origin(origin, callback) {
+      if (!origin || corsOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    credentials: false
+  }));
+  app.use(express.json({ limit: '2mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
   app.use('/api/auth', createAuthRouter(userService, auth, {
     registerLimiter: limiters.register,
@@ -101,10 +127,25 @@ function createApp(options = {}) {
     loginAccountLimiter: limiters.loginAccount
   }));
   app.use('/api/cats', createCatsRouter(catService, auth, { statsLimiter: limiters.stats }));
-  app.use('/api/upload', createUploadRouter(uploadDir, auth));
+  app.use('/api/upload', createUploadRouter(uploadDir, auth, { uploadLimiter: limiters.upload }));
   app.use('/api/admin', createAdminRouter(catService, commentService, userService, auth));
   app.use('/api', createCommentsRouter(commentService, auth));
-  app.use('/uploads', express.static(uploadDir, { fallthrough: false, dotfiles: 'deny', index: false }));
+  app.use('/uploads', express.static(uploadDir, {
+    fallthrough: false,
+    dotfiles: 'deny',
+    index: false,
+    immutable: true,
+    maxAge: '7d',
+    setHeaders(res) {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'");
+    }
+  }));
+
+  // 健康检查：容器 healthcheck 与负载均衡探活使用
+  app.get('/api/health', (req, res) => {
+    res.json({ success: true, status: 'ok' });
+  });
 
   // 仅按白名单提供根级静态文件；其余路径一律放行给后续路由/404 处理
   const staticHandler = express.static(staticDir, { index: false, dotfiles: 'deny' });

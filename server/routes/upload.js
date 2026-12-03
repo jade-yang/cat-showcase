@@ -4,27 +4,43 @@ const path = require('node:path');
 const express = require('express');
 const multer = require('multer');
 
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const EXTENSION_BY_MIME = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp'
-};
 
-function createUploadRouter(uploadDir, auth) {
+/**
+ * 通过文件头（魔数）识别真实图片类型，不信任客户端声明的 mimetype。
+ * 返回 null 表示不是允许的图片格式。
+ */
+function detectImageType(buffer) {
+  if (!buffer || buffer.length < 12) return null;
+
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { mime: 'image/jpeg', ext: '.jpg' };
+  }
+  if (
+    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47 &&
+    buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a
+  ) {
+    return { mime: 'image/png', ext: '.png' };
+  }
+  if (
+    buffer.toString('ascii', 0, 4) === 'RIFF' &&
+    buffer.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return { mime: 'image/webp', ext: '.webp' };
+  }
+
+  return null;
+}
+
+function createUploadRouter(uploadDir, auth, options = {}) {
   fs.mkdirSync(uploadDir, { recursive: true });
+  const uploadLimiter = options.uploadLimiter;
 
-  const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, uploadDir),
-    filename: (req, file, cb) => {
-      const ext = EXTENSION_BY_MIME[file.mimetype] || path.extname(file.originalname).toLowerCase();
-      cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
-    }
-  });
-
+  // 先收进内存，等魔数校验通过后再落盘，避免伪造 MIME 的文件写入磁盘
   const upload = multer({
-    storage,
-    limits: { fileSize: 5 * 1024 * 1024 },
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 10 },
     fileFilter: (req, file, cb) => {
       if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
         cb(new Error('仅支持 jpg、jpeg、png、webp 图片'));
@@ -36,10 +52,15 @@ function createUploadRouter(uploadDir, auth) {
 
   const router = express.Router();
 
-  router.post('/', auth.required, (req, res, next) => {
+  const guards = uploadLimiter ? [auth.required, uploadLimiter] : [auth.required];
+
+  router.post('/', ...guards, (req, res, next) => {
     upload.single('image')(req, res, (error) => {
       if (error) {
         error.status = 400;
+        if (error.code === 'LIMIT_FILE_SIZE') {
+          error.message = `图片不能超过 ${MAX_FILE_SIZE / 1024 / 1024}MB`;
+        }
         next(error);
         return;
       }
@@ -47,7 +68,24 @@ function createUploadRouter(uploadDir, auth) {
         res.status(400).json({ success: false, message: '请选择要上传的图片' });
         return;
       }
-      const publicPath = `/uploads/${req.file.filename}`;
+
+      const detected = detectImageType(req.file.buffer);
+      if (!detected) {
+        res.status(400).json({ success: false, message: '文件内容不是有效的 jpg/png/webp 图片' });
+        return;
+      }
+
+      // 文件名与扩展名完全由服务端生成，与客户端原始文件名无关
+      const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${detected.ext}`;
+      try {
+        fs.writeFileSync(path.join(uploadDir, filename), req.file.buffer, { mode: 0o644 });
+      } catch (writeError) {
+        console.error(writeError);
+        res.status(500).json({ success: false, message: '图片保存失败' });
+        return;
+      }
+
+      const publicPath = `/uploads/${filename}`;
       res.status(201).json({ success: true, data: { path: publicPath }, path: publicPath });
     });
   });
@@ -56,3 +94,4 @@ function createUploadRouter(uploadDir, auth) {
 }
 
 module.exports = createUploadRouter;
+module.exports.detectImageType = detectImageType;

@@ -4,7 +4,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-# 安装依赖（分层缓存）
+# 安装依赖（分层缓存）；package-lock.json 已纳入版本控制，构建可复现
 COPY package*.json ./
 RUN npm ci --omit=dev
 
@@ -13,9 +13,15 @@ RUN npm ci --omit=dev
 COPY server ./server
 COPY index.html admin.html styles.css admin.css script.js admin.js api.js auth.js comments.js growth.js poster.js ./
 
-# 确保数据/上传目录存在（运行时由卷覆盖）
-RUN mkdir -p /app/server/data /app/server/uploads
+# 数据/上传目录归属 node 用户（运行时由卷覆盖），容器以非 root 运行
+RUN mkdir -p /app/server/data /app/server/uploads \
+    && chown -R node:node /app
+
+USER node
 
 EXPOSE 3000
 
-CMD ["npm", "start"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1
+
+CMD ["node", "server/server.js"]
