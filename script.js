@@ -887,60 +887,70 @@ function renderDashboard() {
         }
     });
 
-    // KPI 分布饼图
+    // 互动构成分布（浏览量单独在 KPI 总览中展示，避免量级压制小项）
     const kpiCtx = document.getElementById('kpiPieChart').getContext('2d');
     kpiPieChartInstance = new Chart(kpiCtx, {
         type: 'doughnut',
         data: {
-            labels: ['点赞', '浏览', '分享', '互动'],
+            labels: ['点赞', '收藏', '分享', '互动'],
             datasets: [{
-                data: [totalLikes, totalViews, totalShares, totalGameInteractions],
+                data: [totalLikes, totalFavorites, totalShares, totalGameInteractions],
                 backgroundColor: [
-                    'rgba(255, 107, 138, 0.8)',
-                    'rgba(255, 183, 77, 0.8)',
-                    'rgba(123, 198, 123, 0.8)',
-                    'rgba(155, 155, 255, 0.8)'
+                    'rgba(255, 107, 138, 0.85)',
+                    'rgba(255, 160, 122, 0.85)',
+                    'rgba(123, 198, 123, 0.85)',
+                    'rgba(155, 155, 255, 0.85)'
                 ],
-                borderWidth: 0
+                borderWidth: 0,
+                hoverOffset: 8
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            cutout: '62%',
             plugins: {
                 legend: {
                     position: 'bottom',
                     labels: {
-                        color: themeColors.legendColor
+                        color: themeColors.legendColor,
+                        padding: 14,
+                        usePointStyle: true
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function (ctx) {
+                            const total = ctx.dataset.data.reduce(function (a, b) { return a + b; }, 0);
+                            const pct = total > 0 ? Math.round((ctx.parsed / total) * 100) : 0;
+                            return ctx.label + ': ' + ctx.parsed + ' 次 (' + pct + '%)';
+                        }
                     }
                 }
             }
         }
     });
 
-    // 热度趋势折线图 (EXP)
+    // 猫咪热度 TOP 10 —— 离散类别使用横向柱状图，避免折线造成趋势误解
     var trendCtx = document.getElementById('trendChart').getContext('2d');
     var trendLabels = sortedByScore.map(function(c) { return c.name; });
     var trendData = sortedByScore.map(function(c) { return calculateCatScore(c); });
     trendChartInstance = new Chart(trendCtx, {
-        type: 'line',
+        type: 'bar',
         data: {
             labels: trendLabels,
             datasets: [{
-                label: 'EXP',
+                label: '热度分数',
                 data: trendData,
-                borderColor: 'rgba(255, 155, 155, 1)',
-                backgroundColor: 'rgba(255, 155, 155, 0.2)',
-                fill: true,
-                tension: 0.4,
-                borderWidth: 2,
-                pointBackgroundColor: 'rgba(255, 155, 155, 1)',
-                pointBorderColor: document.body.classList.contains('dark-mode') ? '#2A2A2A' : '#fff',
-                pointBorderWidth: 2,
-                pointRadius: 5
+                backgroundColor: 'rgba(255, 160, 122, 0.78)',
+                borderColor: 'rgba(255, 107, 129, 1)',
+                borderWidth: 1,
+                borderRadius: 6,
+                maxBarThickness: 18
             }]
         },
         options: {
+            indexAxis: 'y',
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
@@ -948,13 +958,13 @@ function renderDashboard() {
             },
             scales: {
                 x: {
+                    beginAtZero: true,
                     ticks: { color: themeColors.tickColor },
                     grid: { color: themeColors.gridColor }
                 },
                 y: {
-                    beginAtZero: true,
                     ticks: { color: themeColors.tickColor },
-                    grid: { color: themeColors.gridColor }
+                    grid: { display: false }
                 }
             }
         }
@@ -1051,14 +1061,16 @@ function renderRanking() {
         var level = getCatLevel(exp);
         var progress = getLevelProgress(exp);
         var topClass = index === 0 ? 'top-1' : index === 1 ? 'top-2' : index === 2 ? 'top-3' : '';
-        var crown = index === 0 ? '<span class="ranking-crown">👑</span>' : '';
+        var crown = index === 0 ? '<span class="ranking-crown" aria-hidden="true">👑</span>' : '';
         var position = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '#' + (index + 1);
 
         return '' +
             '<div class="ranking-item ' + topClass + '" data-cat-id="' + escapeHTML(cat.id) + '">' +
-                '<div class="ranking-position">' + position + crown + '</div>' +
+                '<div class="ranking-position">' + position + '</div>' +
+                '<div class="ranking-avatar">' + crown +
                 '<img class="ranking-image" src="' + escapeHTML(cat.img) + '" alt="' + escapeHTML(cat.name) + '"' +
                 '     data-fallback-src="' + escapeHTML(placeholderUrl(cat.name, 60, 60)) + '">' +
+                '</div>' +
                 '<div class="ranking-info">' +
                     '<div class="ranking-name">' + escapeHTML(cat.name) + '</div>' +
                     '<div class="ranking-breed">' + escapeHTML(cat.breed) + ' · ' + escapeHTML(level.emoji) + ' ' + escapeHTML(level.title) + '</div>' +
@@ -2716,6 +2728,7 @@ function showToast(message, type = 'info') {
 // ===== 毛线球游戏 =====
 
 function initYarnGame() {
+    const yarnGame = document.getElementById('yarnGame');
     const yarnBall = document.getElementById('yarnBall');
     const scoreEl = document.getElementById('yarnScore');
     const comboDisplay = document.getElementById('comboDisplay');
@@ -2726,7 +2739,22 @@ function initYarnGame() {
     let score = parseInt(localStorage.getItem('yarnScore') || '0');
     let combo = 0;
     let lastCatchTime = 0;
+    let scoreHideTimer = null;
     scoreEl.textContent = score;
+
+    function showScoreTemporarily() {
+        yarnGame.classList.add('is-expanded');
+        yarnBall.setAttribute('aria-expanded', 'true');
+        clearTimeout(scoreHideTimer);
+        scoreHideTimer = setTimeout(function () {
+            if (!yarnGame.matches(':hover') && document.activeElement !== yarnBall) {
+                yarnGame.classList.remove('is-expanded');
+                yarnBall.setAttribute('aria-expanded', 'false');
+            }
+        }, 1800);
+    }
+
+    yarnBall.addEventListener('click', showScoreTemporarily);
 
     let isDragging = false;
     let startX, startY, initialX, initialY;
@@ -2802,6 +2830,7 @@ function initYarnGame() {
         score++;
         scoreEl.textContent = score;
         localStorage.setItem('yarnScore', score.toString());
+        showScoreTemporarily();
 
         // 随机给一只猫增加互动（每3次抓取触发一次）
         if (score % 3 === 0 && catsData.length > 0) {
