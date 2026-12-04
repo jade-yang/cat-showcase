@@ -74,6 +74,39 @@ describe('cat play state', () => {
         assert.equal(CatPlay.addStamp('cat-001', 'unknown'), 0);
         assert.deepEqual(CatPlay.getStampCounts('cat-001'), {});
     });
+
+    it('persists local interactions, bonus EXP and collected cats', () => {
+        const storage = createStorage();
+        CatPlay.init(storage);
+        const result = CatPlay.recordInteraction('cat-001', 5);
+        assert.equal(result.interactions, 1);
+        assert.equal(result.bonusExp, 5);
+        assert.deepEqual(CatPlay.getCollectedIds(), ['cat-001']);
+
+        CatPlay.init(storage);
+        assert.equal(CatPlay.getInteractionCount('cat-001'), 1);
+        assert.equal(CatPlay.getBonusExp('cat-001'), 5);
+        assert.equal(CatPlay.getCollectedCount(), 1);
+    });
+
+    it('records one PK vote per matchup and adds exactly five EXP', () => {
+        const storage = createStorage();
+        CatPlay.init(storage);
+        const vote = CatPlay.castPkVote('match-1', 'cat-002');
+        assert.equal(vote.catId, 'cat-002');
+        assert.equal(vote.tally, 1);
+        assert.equal(CatPlay.getInteractionCount('cat-002'), 1);
+        assert.equal(CatPlay.getBonusExp('cat-002'), 5);
+        assert.equal(CatPlay.castPkVote('match-1', 'cat-002'), null);
+        assert.equal(CatPlay.getPkTally('cat-002'), 1);
+    });
+
+    it('recovers new interaction fields from corrupted or partial storage', () => {
+        CatPlay.init(createStorage({ catPlayStateV1: '{bad-json' }));
+        assert.equal(CatPlay.getInteractionCount('cat-001'), 0);
+        assert.deepEqual(CatPlay.getCollectedIds(), []);
+        assert.equal(CatPlay.castPkVote('match-2', 'cat-003').interaction.interactions, 1);
+    });
 });
 
 describe('soul cat matching', () => {

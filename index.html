@@ -77,6 +77,20 @@
         </div>
     </div>
 
+    <!-- 本命猫猫陪伴挂件 -->
+    <div class="cat-companion" id="catCompanion" hidden>
+        <div class="companion-bubble" id="companionBubble" role="status" aria-live="polite">看累了就摸摸我吧~</div>
+        <div class="companion-controls">
+            <button type="button" class="companion-control" id="companionMinimizeBtn" aria-label="收起陪伴气泡">−</button>
+            <button type="button" class="companion-control" id="companionCloseBtn" aria-label="关闭本命陪伴">×</button>
+        </div>
+        <button type="button" class="companion-avatar" id="companionAvatar" aria-label="摸摸本命陪伴猫">
+            <img id="companionImage" alt="" loading="lazy">
+            <span class="companion-count" id="companionCount" aria-label="陪伴互动次数">0</span>
+        </button>
+        <span class="companion-name" id="companionName"></span>
+    </div>
+
     <!-- Hero 区域 -->
     <section class="hero" id="hero">
         <div class="hero-bg">
@@ -108,6 +122,8 @@
         </div>
     </section>
 
+    <!-- 猫咪图鉴控制区 -->
+    <section class="catalog-section" id="cats-section" aria-label="猫咪图鉴">
     <!-- 搜索和排序区域 -->
     <section class="search-section">
         <div class="search-container">
@@ -137,7 +153,7 @@
     </section>
 
     <!-- 筛选区域 -->
-    <section class="filter-section" id="cats-section">
+    <section class="filter-section">
         <h2 class="filter-title">选择你喜欢的性格</h2>
         <div class="filter-buttons">
             <button class="filter-btn active" data-filter="all">全部</button>
@@ -152,7 +168,24 @@
                 <span class="favorited-icon">❤️</span> 只看收藏
             </button>
         </div>
-        <p class="cat-count" id="catCount">共 12 只猫咪</p>
+        <p class="cat-count" id="catCount" aria-live="polite">共 0 只猫咪</p>
+    </section>
+    </section>
+
+    <!-- 双猫萌力擂台 -->
+    <section class="arena-section" aria-labelledby="arenaTitle">
+        <div class="arena-card">
+            <div class="arena-header">
+                <div>
+                    <div class="arena-eyebrow">⚔️ 今日萌力擂台</div>
+                    <h2 class="arena-title" id="arenaTitle">谁才是今日人气喵？</h2>
+                    <p class="arena-subtitle">投出宝贵一票，为心动猫咪助力 +5 EXP</p>
+                </div>
+                <button type="button" class="arena-refresh-btn" id="arenaRefreshBtn">🎲 换一组 PK</button>
+            </div>
+            <div class="arena-body" id="arenaBody" aria-live="polite"></div>
+            <div class="arena-feedback" id="arenaFeedback" role="status"></div>
+        </div>
     </section>
 
     <!-- 猫咪卡片区域 -->
@@ -179,7 +212,7 @@
             <div class="kpi-overview">
                 <div class="kpi-card glass-card">
                     <div class="kpi-icon">🐱</div>
-                    <div class="kpi-value" id="totalCats">12</div>
+                    <div class="kpi-value" id="totalCats">0</div>
                     <div class="kpi-label">总猫咪数</div>
                 </div>
                 <div class="kpi-card glass-card">
@@ -523,6 +556,7 @@
     <div class="random-event-toast" id="randomEventToast">
         <span class="event-icon" id="eventIcon">🎲</span>
         <span class="event-text" id="eventText"></span>
+        <button type="button" class="event-respond-btn" id="eventRespondBtn">👏 围观点赞</button>
     </div>
 
     <!-- 游戏互动提示 -->
@@ -535,16 +569,76 @@
     <footer class="footer">
         <p>🐾 用爱心制作 · 每一只猫都值得被宠爱 🐾</p>
         <div class="footer-stats" id="footerStats"></div>
+        <button type="button" class="album-open-btn" id="albumOpenBtn">📮 图鉴探索度：<strong>0 / 0</strong></button>
         <section class="achievement-section" aria-labelledby="achievementTitle">
             <h2 id="achievementTitle">🏅 铲屎官成就徽章</h2>
             <div class="achievement-badges" id="achievementBadges"></div>
         </section>
     </footer>
 
+    <!-- 隐藏彩蛋猫解锁 -->
+    <div class="modal-overlay hidden-unlock-overlay" id="hiddenCatUnlockOverlay" role="dialog" aria-modal="true" aria-labelledby="hiddenCatUnlockTitle">
+        <div class="modal-content hidden-unlock-content">
+            <button type="button" class="modal-close hidden-unlock-close" id="hiddenCatUnlockClose" aria-label="关闭彩蛋弹窗">✕</button>
+            <div class="hidden-unlock-stars" aria-hidden="true"><span>✨</span><span>⭐</span><span>🌟</span><span>💫</span></div>
+            <div class="hidden-unlock-portrait">
+                <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/June_odd-eyed-cat_cropped.jpg/960px-June_odd-eyed-cat_cropped.jpg" alt="异瞳白猫星尘" data-fallback-src="https://placehold.co/320x320/FFF5E4/FF6B81?text=星尘">
+            </div>
+            <p class="hidden-unlock-eyebrow">SECRET CAT FOUND</p>
+            <h2 class="hidden-unlock-title" id="hiddenCatUnlockTitle">星尘降临</h2>
+            <p class="hidden-unlock-text">你触碰了深夜的秘密。<br>这只梦境小猫，以后也会正式住在图鉴里啦。</p>
+            <div class="hidden-unlock-badge">隐藏图鉴 +1 · 已永久收录</div>
+            <button type="button" class="hidden-unlock-btn" id="hiddenCatUnlockView">✨ 去见图鉴见星尘</button>
+        </div>
+    </div>
+
+    <!-- 全图鉴集邮册 -->
+    <div class="modal-overlay album-modal-overlay" id="albumModalOverlay" role="dialog" aria-modal="true" aria-labelledby="albumModalTitle">
+        <div class="modal-content album-modal-content">
+            <button type="button" class="modal-close album-close" id="albumModalClose" aria-label="关闭集邮册">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+            <div class="album-modal-header">
+                <div class="album-modal-icon">📮</div>
+                <div>
+                    <h2 class="album-modal-title" id="albumModalTitle">全图鉴集邮册</h2>
+                    <p class="album-modal-subtitle">打开详情、点赞、擂台投票或围观事件，都能点亮一张猫咪邮票。</p>
+                </div>
+            </div>
+            <div class="album-progress-row">
+                <div class="album-progress-track"><span id="albumProgressFill"></span></div>
+                <strong id="albumProgressText">0 / 0</strong>
+            </div>
+            <div class="album-grid" id="albumGrid"></div>
+            <p class="album-hint" id="albumHint">集齐 0 张邮票，解锁全图鉴达成纪念～</p>
+        </div>
+    </div>
+
+    <!-- 全图鉴达成祝贺 -->
+    <div class="modal-overlay collection-complete-overlay" id="collectionCompleteOverlay" role="dialog" aria-modal="true" aria-labelledby="collectionCompleteTitle">
+        <div class="modal-content collection-complete-content">
+            <button type="button" class="modal-close collection-complete-close" id="collectionCompleteClose" aria-label="关闭祝贺弹窗">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+            <div class="collection-complete-emoji">🏆</div>
+            <h2 class="collection-complete-title" id="collectionCompleteTitle">全图鉴达成！</h2>
+            <p class="collection-complete-text" id="collectionCompleteText">0 只猫咪的邮票已全部点亮。<br>你就是今天的首席猫咪收藏家！</p>
+            <div class="collection-complete-stamp">猫咪图鉴<br><strong>ALL COLLECTED</strong></div>
+            <button type="button" class="collection-complete-btn" id="collectionCompleteBtn">看看我的集邮册</button>
+        </div>
+    </div>
+
     <!-- 海报预览弹窗 -->
     <div class="poster-modal-overlay" id="posterModalOverlay">
         <div class="poster-modal-content" id="posterModalContent">
-            <button class="poster-modal-close" id="posterModalClose" aria-label="关闭">✕</button>
+            <button type="button" class="poster-modal-close" id="posterModalClose" aria-label="关闭海报预览">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+            <div class="poster-template-bar" id="posterTemplateBar" role="group" aria-label="海报风格模板">
+                <button type="button" class="poster-template-btn active" data-template="polaroid" aria-pressed="true">📷 拍立得风</button>
+                <button type="button" class="poster-template-btn" data-template="magazine" aria-pressed="false">📰 杂志封面风</button>
+                <button type="button" class="poster-template-btn" data-template="sticker" aria-pressed="false">🎀 手账贴纸风</button>
+            </div>
             <div class="poster-loading" id="posterLoading">
                 <div class="poster-spinner"></div>
                 <p>正在生成海报...</p>
@@ -552,7 +646,7 @@
             <canvas id="posterCanvas" class="poster-canvas" style="display: none;"></canvas>
             <div class="poster-actions" id="posterActions">
                 <button class="poster-action-btn download" id="posterDownloadBtn">
-                    <span>📥</span> 下载 PNG
+                    <span>💾</span> 保存海报 PNG
                 </button>
                 <button class="poster-action-btn copy" id="posterCopyBtn">
                     <span>📋</span> 复制分享

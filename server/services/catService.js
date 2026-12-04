@@ -279,11 +279,23 @@ class CatService {
       name: String(cat.name || '').trim(),
       breed: String(cat.breed || '').trim(),
       age: Number.isFinite(Number(cat.age)) ? Number(cat.age) : 0,
+      ageLabel: String(cat.ageLabel || '').trim().slice(0, 40),
       traits: Array.isArray(cat.traits)
         ? [...new Set(
             cat.traits.map((trait) => String(trait).trim().slice(0, MAX_TRAIT_LENGTH)).filter(Boolean)
           )].slice(0, MAX_TRAITS)
         : [],
+      relations: Array.isArray(cat.relations)
+        ? cat.relations
+            .filter(relation => relation && typeof relation.targetId === 'string' && typeof relation.relationLabel === 'string')
+            .map(relation => ({
+              targetId: relation.targetId.trim().slice(0, 80),
+              relationLabel: relation.relationLabel.trim().slice(0, 40)
+            }))
+            .filter(relation => relation.targetId && relation.relationLabel)
+            .slice(0, 12)
+        : [],
+      isHidden: Boolean(cat.isHidden),
       favorite: String(cat.favorite || '神秘玩具').trim(),
       desc: String(cat.desc || '').trim(),
       img: String(cat.img || '').trim(),

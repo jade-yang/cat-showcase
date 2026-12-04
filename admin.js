@@ -220,7 +220,7 @@
           '<td>' + imgHTML + '</td>' +
           '<td><strong>' + esc(cat.name) + '</strong></td>' +
           '<td>' + esc(cat.breed) + '</td>' +
-          '<td>' + cat.age + '岁</td>' +
+          '<td>' + esc(cat.ageLabel || (cat.age === 0 ? '神秘' : cat.age + '岁')) + '</td>' +
           '<td><div class="traits-badges">' + traitsHTML + '</div></td>' +
           '<td>' + (cat.exp || 0) + '</td>' +
           '<td><span class="level-badge">' + lvlEmoji + ' Lv.' + lvl + ' ' + esc(title) + '</span></td>' +

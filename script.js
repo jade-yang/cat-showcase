@@ -98,16 +98,17 @@ const defaultCatsData = [
     },
     {
         id: "cat-008",
-        name: "团子",
+        name: "糯米",
         breed: "布偶猫",
         age: 2.5,
         traits: ["安静", "粘人", "爱睡觉"],
         favorite: "软垫",
-        desc: "团子毛色像糯米糍，性格也软绵绵的。它走路慢慢悠悠，睡觉安安静静，是治愈系小天使，让人看了就心生温暖。",
+        desc: "糯米毛色像一团软糯的糍粑，性格也软绵绵的。它走路慢慢悠悠，睡觉安安静静，是治愈系小天使，让人看了就心生温暖。",
         img: "https://images.unsplash.com/photo-1568043210943-0e8c7b4c6b5e?w=400&h=300&fit=crop",
         imgAlt: "https://images.unsplash.com/photo-1540541338287-41700207dee6?w=400&h=300&fit=crop",
         likes: 22,
-        uploadedByUser: false
+        uploadedByUser: false,
+        relations: [{ targetId: "cat-013", relationLabel: "阳台晒友" }]
     },
     {
         id: "cat-009",
@@ -151,15 +152,126 @@ const defaultCatsData = [
     {
         id: "cat-012",
         name: "煤球",
-        breed: "英短纯黑",
-        age: 2,
-        traits: ["活泼", "粘人"],
-        favorite: "逗猫激光灯",
-        desc: "煤球是个全黑的小精灵，眼睛像两颗绿宝石。它超级粘人，喜欢跳上主人的腿蹭来蹭去，据说还能辟邪呢！",
-        img: "https://images.unsplash.com/photo-1548546738-8509cb246ed3?w=400&h=300&fit=crop",
-        imgAlt: "https://images.unsplash.com/photo-1513379167753-1d3ddf5f3f1c?w=400&h=300&fit=crop",
+        breed: "暹罗猫",
+        age: 1.5,
+        ageLabel: "1岁半",
+        traits: ["好奇", "活泼"],
+        favorite: "激光笔",
+        desc: "话痨属性拉满的“小挖煤工”，家里每一个新到的快递箱都要亲自质检。",
+        img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Siamese_cat%2C_female.jpg/960px-Siamese_cat%2C_female.jpg",
+        imgAlt: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Siamese_cat%2C_female.jpg/960px-Siamese_cat%2C_female.jpg",
         likes: 17,
-        uploadedByUser: false
+        uploadedByUser: false,
+        relations: [{ targetId: "cat-015", relationLabel: "拆家二人组" }]
+    },
+    {
+        id: "cat-013",
+        name: "泡芙",
+        breed: "布偶猫",
+        age: 2,
+        ageLabel: "2岁",
+        traits: ["粘人", "安静"],
+        favorite: "羽毛逗猫棒",
+        desc: "像一团行走的棉花糖，最喜欢把下巴搁在铲屎官手背上轻轻打呼噜。",
+        img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Ragdoll_Cat_Face.jpg/960px-Ragdoll_Cat_Face.jpg",
+        imgAlt: "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Ragdoll_Cat_Face.jpg/960px-Ragdoll_Cat_Face.jpg",
+        likes: 0,
+        uploadedByUser: false,
+        relations: [
+            { targetId: "cat-017", relationLabel: "晒太阳搭子" },
+            { targetId: "cat-008", relationLabel: "棉花糖姐妹" }
+        ]
+    },
+    {
+        id: "cat-014",
+        name: "花卷",
+        breed: "田园三花猫",
+        age: 2.5,
+        ageLabel: "2岁半",
+        traits: ["胆小", "好奇"],
+        favorite: "纸团小球",
+        desc: "外表高冷其实是个小怂包，只有客厅熄灯后才敢偷偷出来巡逻探险。",
+        img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Calico_cat%2C_Lebanon_1.jpg/960px-Calico_cat%2C_Lebanon_1.jpg",
+        imgAlt: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Calico_cat%2C_Lebanon_1.jpg/960px-Calico_cat%2C_Lebanon_1.jpg",
+        likes: 0,
+        uploadedByUser: false,
+        relations: [
+            { targetId: "cat-001", relationLabel: "暗中观察" },
+            { targetId: "cat-006", relationLabel: "夜巡师徒" }
+        ]
+    },
+    {
+        id: "cat-015",
+        name: "奥利奥",
+        breed: "奶牛猫",
+        age: 1,
+        ageLabel: "1岁",
+        traits: ["活泼", "贪吃"],
+        favorite: "弹簧老鼠",
+        desc: "猫界“二哈”本哈，精力旺盛且永远对零食袋保持百分百的热情。",
+        img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Everyone_loves_Cow_the_cat.jpg/960px-Everyone_loves_Cow_the_cat.jpg",
+        imgAlt: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Everyone_loves_Cow_the_cat.jpg/960px-Everyone_loves_Cow_the_cat.jpg",
+        likes: 0,
+        uploadedByUser: false,
+        relations: [
+            { targetId: "cat-012", relationLabel: "拆家二人组" },
+            { targetId: "cat-002", relationLabel: "零食搭子" }
+        ]
+    },
+    {
+        id: "cat-016",
+        name: "麻薯",
+        breed: "矮脚猫",
+        age: 0.67,
+        ageLabel: "8个月",
+        traits: ["粘人", "爱睡觉"],
+        favorite: "毛绒毛线球",
+        desc: "腿短志气高，最擅长用两只小短手站起来向路过的访客讨要小鱼干。",
+        img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Munchkin_cat_2_%28cropped%29.jpg/960px-Munchkin_cat_2_%28cropped%29.jpg",
+        imgAlt: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Munchkin_cat_2_%28cropped%29.jpg/960px-Munchkin_cat_2_%28cropped%29.jpg",
+        likes: 0,
+        uploadedByUser: false,
+        relations: [
+            { targetId: "cat-011", relationLabel: "短腿卖萌同盟" },
+            { targetId: "cat-003", relationLabel: "讨食搭子" }
+        ]
+    },
+    {
+        id: "cat-017",
+        name: "团子",
+        breed: "英短蓝猫",
+        age: 3,
+        ageLabel: "3岁",
+        traits: ["爱睡觉", "贪吃"],
+        favorite: "猫薄荷鱼枕头",
+        desc: "拥有标准发面馒头脸，但只要听到开罐头声就能一秒从梦里弹射起步。",
+        img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Blue_shorthair_british_cat.jpg/960px-Blue_shorthair_british_cat.jpg",
+        imgAlt: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Blue_shorthair_british_cat.jpg/960px-Blue_shorthair_british_cat.jpg",
+        likes: 0,
+        uploadedByUser: false,
+        relations: [
+            { targetId: "cat-013", relationLabel: "晒太阳搭子" },
+            { targetId: "cat-007", relationLabel: "罐头搭子" }
+        ]
+    },
+    {
+        id: "cat-018",
+        name: "星尘",
+        breed: "异瞳白猫",
+        age: 0,
+        ageLabel: "神秘",
+        traits: ["好奇", "安静"],
+        favorite: "星星发卡",
+        desc: "只在深夜或有缘人触发神秘暗号时才会现身的梦境小猫。",
+        img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/June_odd-eyed-cat_cropped.jpg/960px-June_odd-eyed-cat_cropped.jpg",
+        imgAlt: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/June_odd-eyed-cat_cropped.jpg/960px-June_odd-eyed-cat_cropped.jpg",
+        likes: 0,
+        uploadedByUser: false,
+        isHidden: true,
+        relations: [
+            { targetId: "cat-013", relationLabel: "梦境来信" },
+            { targetId: "cat-014", relationLabel: "星星引路人" }
+        ]
     }
 ];
 
@@ -177,6 +289,20 @@ let viewObserver = null;
 let viewedCatsSession = new Set();
 let adminSearch = '';
 let adminSort = 'createdAt-desc';
+let companionCatId = '';
+let companionInteractionCount = 0;
+let companionCollapsed = false;
+let hiddenCatUnlocked = false;
+let companionQuoteIndex = 0;
+let companionScrollTimer = null;
+let logoClickTimes = [];
+
+const FEATURE_STORAGE_KEYS = {
+    companionCatId: 'catCompanionId',
+    companionInteractions: 'catCompanionInteractions',
+    companionCollapsed: 'catCompanionCollapsed',
+    hiddenCatUnlocked: 'hiddenCatUnlocked'
+};
 
 // ===== Chart.js 实例 =====
 let likesChartInstance = null;
@@ -189,6 +315,354 @@ function syncGlobalState() {
     window.catsData = catsData;
     window.userFavorites = userFavorites;
     window.backendDataLoaded = backendDataLoaded;
+    window.getVisibleCats = getVisibleCats;
+    window.isHiddenCatUnlocked = isHiddenCatUnlocked;
+}
+
+function safeStorageGet(key, fallback = '') {
+    try {
+        return window.localStorage ? window.localStorage.getItem(key) ?? fallback : fallback;
+    } catch (error) {
+        return fallback;
+    }
+}
+
+function safeStorageSet(key, value) {
+    try {
+        if (!window.localStorage) return false;
+        window.localStorage.setItem(key, String(value));
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+function loadFeatureState() {
+    companionCatId = safeStorageGet(FEATURE_STORAGE_KEYS.companionCatId, '');
+    companionInteractionCount = Math.max(0, Number(safeStorageGet(FEATURE_STORAGE_KEYS.companionInteractions, '0')) || 0);
+    companionCollapsed = safeStorageGet(FEATURE_STORAGE_KEYS.companionCollapsed, 'false') === 'true';
+    hiddenCatUnlocked = safeStorageGet(FEATURE_STORAGE_KEYS.hiddenCatUnlocked, 'false') === 'true';
+}
+
+function isHiddenCatUnlocked() {
+    return hiddenCatUnlocked;
+}
+
+function getVisibleCats() {
+    return catsData.filter(cat => !cat.isHidden || hiddenCatUnlocked);
+}
+
+function getCatAgeLabel(cat) {
+    return cat.ageLabel || (cat.age === 0 ? '神秘' : cat.age + '岁');
+}
+
+function getTimePeriod(date = new Date()) {
+    const hour = date.getHours();
+    if (hour >= 6 && hour < 11) return 'morning';
+    if (hour >= 11 && hour < 18) return 'afternoon';
+    if (hour >= 18 && hour < 23) return 'evening';
+    return 'night';
+}
+
+function getCatTimeStatus(cat, date = new Date()) {
+    const period = getTimePeriod(date);
+    const tags = Array.isArray(cat.traits) ? cat.traits : [];
+    const hasTag = tag => tags.includes(tag);
+    const statusByPeriod = {
+        morning: [
+            ['贪吃', '🥣 蹲守饭碗等开饭'],
+            ['活泼', '🌤️ 阳台伸展捕猎中'],
+            ['粘人', '☀️ 蹭手求早安'],
+            ['好奇', '🔎 清晨巡视领地'],
+            ['爱睡觉', '😴 窝里回笼觉'],
+            ['安静', '🍃 安静等第一缕阳光']
+        ],
+        afternoon: [
+            ['爱睡觉', '☀️ 窗台晒太阳打盹'],
+            ['贪吃', '🍗 惦记下午小零食'],
+            ['安静', '🌿 陪你安静发呆'],
+            ['活泼', '🧶 客厅热身时间'],
+            ['胆小', '🫣 沙发角偷偷观察'],
+            ['好奇', '🔍 研究新发现']
+        ],
+        evening: [
+            ['活泼', '🌆 客厅百米冲刺中'],
+            ['粘人', '💗 贴贴求抱抱'],
+            ['好奇', '🔦 探险时间到'],
+            ['贪吃', '🥣 晚饭监督员'],
+            ['爱睡觉', '😴 提前钻进小被窝'],
+            ['安静', '🌙 安静陪在身边']
+        ],
+        night: [
+            ['活泼', '🌙 客厅百米冲刺中'],
+            ['好奇', '🌙 夜间巡逻中'],
+            ['胆小', '🌙 被窝里偷偷观察'],
+            ['贪吃', '🌙 梦里找小鱼干'],
+            ['安静', '💤 窝在梦里吸星星'],
+            ['爱睡觉', '💤 抱着小枕头沉睡']
+        ]
+    };
+    const match = statusByPeriod[period].find(([tag]) => hasTag(tag));
+    return match ? match[1] : '🐾 正在认真可爱';
+}
+
+function getCatById(catId) {
+    return catsData.find(cat => cat.id === catId) || null;
+}
+
+function renderCatRelations(cat) {
+    const relations = (Array.isArray(cat.relations) ? cat.relations : [])
+        .map(relation => {
+            const target = getCatById(relation.targetId);
+            if (!target || target.id === cat.id || !getVisibleCats().some(item => item.id === target.id)) return null;
+            return { target, label: relation.relationLabel };
+        })
+        .filter(Boolean);
+
+    if (relations.length === 0) return '';
+    return '<div class="modal-section relation-section">' +
+        '<h3 class="modal-section-title">🐾 TA 的朋友圈</h3>' +
+        '<div class="relation-list">' + relations.map(function ({ target, label }) {
+            return '<button type="button" class="relation-card" data-target-id="' + escapeHTML(target.id) + '">' +
+                '<img src="' + escapeHTML(target.img) + '" alt="' + escapeHTML(target.name) + '" loading="lazy" data-fallback-src="' + escapeHTML(placeholderUrl(target.name, 80, 80)) + '">' +
+                '<span class="relation-info"><strong>' + escapeHTML(target.name) + '</strong><small>' + escapeHTML(label) + '</small></span>' +
+                '<span class="relation-arrow" aria-hidden="true">→</span>' +
+            '</button>';
+        }).join('') + '</div></div>';
+}
+
+function updateTimeStatusUI() {
+    document.querySelectorAll('[data-cat-time-status]').forEach(function (element) {
+        const cat = getCatById(element.dataset.catTimeStatus);
+        if (cat) element.textContent = getCatTimeStatus(cat);
+    });
+}
+
+function setupTimeStatusUpdates() {
+    updateTimeStatusUI();
+    setInterval(updateTimeStatusUI, 60000);
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) updateTimeStatusUI();
+    });
+}
+
+function handleSecretLogoClick() {
+    if (!isDarkMode || hiddenCatUnlocked) return;
+    const now = Date.now();
+    logoClickTimes = logoClickTimes.filter(timestamp => now - timestamp <= 3000);
+    logoClickTimes.push(now);
+    if (logoClickTimes.length < 3) return;
+
+    logoClickTimes = [];
+    hiddenCatUnlocked = true;
+    safeStorageSet(FEATURE_STORAGE_KEYS.hiddenCatUnlocked, 'true');
+    renderAllDynamicSections();
+    showHiddenCatUnlock();
+}
+
+function showHiddenCatUnlock() {
+    const overlay = document.getElementById('hiddenCatUnlockOverlay');
+    if (overlay) overlay.classList.add('active');
+    syncBodyScrollLock();
+    const container = document.getElementById('easterEggParticles');
+    if (container) {
+        ['✨', '⭐', '🌟', '💫', '🐾'].forEach(function (symbol, index) {
+            const particle = document.createElement('div');
+            particle.className = 'particle';
+            particle.textContent = symbol;
+            particle.style.left = (18 + index * 16) + 'vw';
+            particle.style.top = '32vh';
+            particle.style.setProperty('--tx', ((index - 2) * 34) + 'px');
+            particle.style.setProperty('--ty', '-120px');
+            particle.style.animationDelay = (index * 0.08) + 's';
+            container.appendChild(particle);
+            setTimeout(() => particle.remove(), 1800);
+        });
+    }
+}
+
+function closeHiddenCatUnlock() {
+    const overlay = document.getElementById('hiddenCatUnlockOverlay');
+    if (overlay) overlay.classList.remove('active');
+    syncBodyScrollLock();
+}
+
+function setupHiddenCatUnlock() {
+    const logo = document.querySelector('.nav-logo');
+    const overlay = document.getElementById('hiddenCatUnlockOverlay');
+    const closeBtn = document.getElementById('hiddenCatUnlockClose');
+    const viewBtn = document.getElementById('hiddenCatUnlockView');
+    if (logo) logo.addEventListener('click', handleSecretLogoClick);
+    if (closeBtn) closeBtn.addEventListener('click', closeHiddenCatUnlock);
+    if (overlay) {
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) closeHiddenCatUnlock();
+        });
+    }
+    if (viewBtn) {
+        viewBtn.addEventListener('click', function () {
+            closeHiddenCatUnlock();
+            currentFilter = 'all';
+            currentSearch = '';
+            const searchInput = document.getElementById('searchInput');
+            const clearButton = document.getElementById('clearSearch');
+            if (searchInput) searchInput.value = '';
+            if (clearButton) clearButton.style.display = 'none';
+            document.querySelectorAll('.filter-btn').forEach(button => button.classList.toggle('active', button.dataset.filter === 'all'));
+            renderCats();
+            setTimeout(function () {
+                const hiddenCat = catsData.find(cat => cat.isHidden);
+                const card = hiddenCat ? document.getElementById(getCardId(hiddenCat.id)) : null;
+                if (card) {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    card.classList.add('highlight');
+                    setTimeout(() => card.classList.remove('highlight'), 3000);
+                }
+            }, 120);
+        });
+    }
+}
+
+const COMPANION_QUOTES = [
+    '看累了就摸摸我吧~',
+    '今天也要开心吸猫呀！',
+    '我在这里，慢慢陪着你。',
+    '辛苦啦，休息一下好不好？',
+    '蹭蹭你，把好运传给你～'
+];
+const COMPANION_AFFECTION_QUOTES = [
+    '喵～最喜欢你啦！',
+    '再摸一下，就一下嘛～',
+    '今天也要一起开心呀！',
+    '收到你的摸摸，能量满格！',
+    '咕噜咕噜……那是心动的声音。'
+];
+
+function setCompanionCat(catId) {
+    const cat = getCatById(catId);
+    if (!cat || !getVisibleCats().some(item => item.id === catId)) return;
+    companionCatId = catId;
+    companionCollapsed = false;
+    safeStorageSet(FEATURE_STORAGE_KEYS.companionCatId, companionCatId);
+    safeStorageSet(FEATURE_STORAGE_KEYS.companionCollapsed, 'false');
+    renderCompanion();
+    updateCompanionButtons();
+    showToast('💖 ' + cat.name + ' 开始陪伴你啦', 'success');
+}
+
+function clearCompanionCat() {
+    companionCatId = '';
+    safeStorageSet(FEATURE_STORAGE_KEYS.companionCatId, '');
+    renderCompanion();
+    updateCompanionButtons();
+}
+
+function toggleCompanionCollapsed() {
+    companionCollapsed = !companionCollapsed;
+    safeStorageSet(FEATURE_STORAGE_KEYS.companionCollapsed, String(companionCollapsed));
+    renderCompanion();
+}
+
+function renderCompanion() {
+    const widget = document.getElementById('catCompanion');
+    if (!widget) return;
+    const cat = getCatById(companionCatId);
+    const visible = cat && getVisibleCats().some(item => item.id === cat.id);
+    widget.hidden = !visible;
+    document.body.classList.toggle('has-companion', !!visible);
+    if (!visible) return;
+
+    const image = document.getElementById('companionImage');
+    const name = document.getElementById('companionName');
+    const count = document.getElementById('companionCount');
+    const bubble = document.getElementById('companionBubble');
+    const minimizeBtn = document.getElementById('companionMinimizeBtn');
+    if (image) {
+        image.src = cat.img;
+        image.alt = cat.name + '的本命陪伴头像';
+        image.dataset.fallbackSrc = placeholderUrl(cat.name, 120, 120);
+    }
+    if (name) name.textContent = cat.name;
+    if (count) count.textContent = companionInteractionCount;
+    if (bubble) bubble.textContent = COMPANION_QUOTES[companionQuoteIndex % COMPANION_QUOTES.length];
+    widget.classList.toggle('is-collapsed', companionCollapsed);
+    if (minimizeBtn) {
+        minimizeBtn.textContent = companionCollapsed ? '+' : '−';
+        minimizeBtn.setAttribute('aria-label', companionCollapsed ? '展开陪伴气泡' : '收起陪伴气泡');
+    }
+}
+
+function updateCompanionButtons() {
+    document.querySelectorAll('[data-companion-cat-id]').forEach(function (button) {
+        const selected = button.dataset.companionCatId === companionCatId;
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', String(selected));
+        if (button.id === 'modalCompanionBtn') {
+            button.innerHTML = '<span>' + (selected ? '💖 已是本命陪伴' : '💖 设为本命陪伴') + '</span>';
+        }
+    });
+}
+
+function rotateCompanionQuote() {
+    if (!companionCatId || companionCollapsed) return;
+    companionQuoteIndex = (companionQuoteIndex + 1) % COMPANION_QUOTES.length;
+    const bubble = document.getElementById('companionBubble');
+    if (bubble) bubble.textContent = COMPANION_QUOTES[companionQuoteIndex];
+}
+
+function handleCompanionClick() {
+    if (!companionCatId) return;
+    companionInteractionCount += 1;
+    safeStorageSet(FEATURE_STORAGE_KEYS.companionInteractions, String(companionInteractionCount));
+    const count = document.getElementById('companionCount');
+    if (count) count.textContent = companionInteractionCount;
+    const quote = COMPANION_AFFECTION_QUOTES[Math.floor(Math.random() * COMPANION_AFFECTION_QUOTES.length)];
+    const bubble = document.getElementById('companionBubble');
+    if (bubble) bubble.textContent = quote;
+    const avatar = document.getElementById('companionAvatar');
+    if (avatar) {
+        avatar.classList.remove('is-petted');
+        void avatar.offsetWidth;
+        avatar.classList.add('is-petted');
+        setTimeout(() => avatar.classList.remove('is-petted'), 500);
+    }
+    const container = document.getElementById('easterEggParticles');
+    const rect = avatar ? avatar.getBoundingClientRect() : null;
+    if (container && rect) {
+        ['💗', '✨', '💖'].forEach(function (symbol, index) {
+            const particle = document.createElement('div');
+            particle.className = 'particle';
+            particle.textContent = symbol;
+            particle.style.left = (rect.left + rect.width / 2) + 'px';
+            particle.style.top = (rect.top + 8) + 'px';
+            particle.style.setProperty('--tx', ((index - 1) * 28) + 'px');
+            particle.style.setProperty('--ty', '-58px');
+            container.appendChild(particle);
+            setTimeout(() => particle.remove(), 1300);
+        });
+    }
+}
+
+function setupCompanion() {
+    const widget = document.getElementById('catCompanion');
+    if (!widget || widget.dataset.bound === 'true') return;
+    widget.dataset.bound = 'true';
+    const avatar = document.getElementById('companionAvatar');
+    const closeBtn = document.getElementById('companionCloseBtn');
+    const minimizeBtn = document.getElementById('companionMinimizeBtn');
+    if (avatar) avatar.addEventListener('click', handleCompanionClick);
+    if (closeBtn) closeBtn.addEventListener('click', clearCompanionCat);
+    if (minimizeBtn) minimizeBtn.addEventListener('click', toggleCompanionCollapsed);
+    window.addEventListener('scroll', function () {
+        if (companionScrollTimer) return;
+        companionScrollTimer = setTimeout(function () {
+            companionScrollTimer = null;
+            rotateCompanionQuote();
+        }, 700);
+    }, { passive: true });
+    setInterval(rotateCompanionQuote, 20000);
+    renderCompanion();
+    updateCompanionButtons();
 }
 
 function getGrowthEmoji(level) {
@@ -213,7 +687,12 @@ function normalizeClientCat(cat) {
         name: cat.name,
         breed: cat.breed || '',
         age: Number(cat.age || 0),
+        ageLabel: cat.ageLabel || '',
         traits: Array.isArray(cat.traits) ? cat.traits : [],
+        relations: Array.isArray(cat.relations)
+            ? cat.relations.filter(relation => relation && typeof relation.targetId === 'string' && typeof relation.relationLabel === 'string')
+            : [],
+        isHidden: !!cat.isHidden,
         favorite: cat.favorite || '神秘玩具',
         desc: cat.desc || '',
         img: cat.img || '',
@@ -223,6 +702,7 @@ function normalizeClientCat(cat) {
         shares: Number(cat.shares || 0),
         views: Number(cat.views || 0),
         gameInteractions: Number(cat.gameInteractions || 0),
+        localInteractions: window.CatPlay ? window.CatPlay.getInteractionCount(cat.id) : Number(cat.localInteractions || 0),
         localBonusExp: window.CatPlay ? window.CatPlay.getBonusExp(cat.id) : Number(cat.localBonusExp || 0),
         exp: expVal,
         level: lvl,
@@ -258,6 +738,8 @@ function renderAllDynamicSections() {
     renderAdminTable();
     renderMyUploads();
     updateFooterStats();
+    renderCompanion();
+    updateCompanionButtons();
     if (window.CatPlay) window.CatPlay.renderAchievements();
 }
 
@@ -509,7 +991,11 @@ function saveKPI() {
             gameInteractions: cat.gameInteractions || 0
         };
     });
-    localStorage.setItem('catsKPI', JSON.stringify(kpiData));
+    try {
+        localStorage.setItem('catsKPI', JSON.stringify(kpiData));
+    } catch (e) {
+        // 存储不可用时保留内存中的 KPI 状态。
+    }
 }
 
 /**
@@ -716,6 +1202,10 @@ function getLikesCount(cat) {
     return cat.likes || 0;
 }
 
+function getGameInteractionCount(cat) {
+    return Number(cat.gameInteractions || 0) + Number(cat.localInteractions || 0);
+}
+
 /**
  * 检查猫咪是否被收藏
  */
@@ -768,24 +1258,58 @@ async function updateCatStats(catId, stats, options = {}) {
     }
 }
 
+function applyRecordedInteraction(cat, result, source, collectedBefore) {
+    cat.localInteractions = result.interactions;
+    cat.localBonusExp = result.bonusExp;
+    updateCatGrowth(cat);
+    saveGrowthData();
+    syncGlobalState();
+
+    refreshCatCard(cat);
+    renderDashboard();
+    renderRanking();
+    renderAdminTable();
+    updateFooterStats();
+    if (typeof renderArena === 'function') renderArena();
+    updateOpenModalInteraction(cat);
+    checkAlbumCompletion(collectedBefore);
+
+    return { cat, source, ...result };
+}
+
+function recordLocalInteraction(catId, exp, source) {
+    const cat = catsData.find(item => item.id === catId);
+    if (!cat || !window.CatPlay) return null;
+
+    const collectedBefore = getCollectedAlbumCount();
+    const result = window.CatPlay.recordInteraction(catId, exp);
+    return applyRecordedInteraction(cat, result, source, collectedBefore);
+}
+
+function registerPosterInteraction(cat) {
+    if (!cat || !cat.id) return null;
+    return recordLocalInteraction(cat.id, 0, 'poster');
+}
+
 /**
  * 渲染 KPI 数据面板
  */
 function renderDashboard() {
-    // 计算总览数据
-    const totalCats = catsData.length;
+    // 计算总览数据（隐藏猫解锁后才计入）
+    const visibleCats = getVisibleCats();
+    const totalCats = visibleCats.length;
     let totalLikes = 0;
     let totalFavorites = 0;
     let totalShares = 0;
     let totalViews = 0;
     let totalGameInteractions = 0;
 
-    catsData.forEach(cat => {
+    visibleCats.forEach(cat => {
         totalLikes += getLikesCount(cat);
         totalFavorites += cat.favorites || 0;
         totalShares += cat.shares || 0;
         totalViews += cat.views || 0;
-        totalGameInteractions += cat.gameInteractions || 0;
+        totalGameInteractions += getGameInteractionCount(cat);
     });
 
     // 更新 KPI 卡片
@@ -801,9 +1325,9 @@ function renderDashboard() {
     }
 
     // 获取 TOP 10 数据
-    const sortedByLikes = [...catsData].sort((a, b) => getLikesCount(b) - getLikesCount(a)).slice(0, 10);
-    const sortedByFavorites = [...catsData].sort((a, b) => (b.favorites || 0) - (a.favorites || 0)).slice(0, 10);
-    const sortedByScore = [...catsData].sort((a, b) => calculateCatScore(b) - calculateCatScore(a)).slice(0, 10);
+    const sortedByLikes = [...visibleCats].sort((a, b) => getLikesCount(b) - getLikesCount(a)).slice(0, 10);
+    const sortedByFavorites = [...visibleCats].sort((a, b) => (b.favorites || 0) - (a.favorites || 0)).slice(0, 10);
+    const sortedByScore = [...visibleCats].sort((a, b) => calculateCatScore(b) - calculateCatScore(a)).slice(0, 10);
 
     // 销毁旧图表
     if (likesChartInstance) likesChartInstance.destroy();
@@ -984,7 +1508,7 @@ function renderDashboard() {
         'rgba(255, 215, 0, 0.9)'
     ];
     var levelCounts = [0, 0, 0, 0, 0, 0];
-    catsData.forEach(function (cat) {
+    visibleCats.forEach(function (cat) {
         var lvl = cat.growthLevel || 1;
         var idx = Math.min(lvl - 1, 5);
         levelCounts[idx]++;
@@ -1048,13 +1572,14 @@ function renderDashboard() {
  */
 function renderRanking() {
     var rankingList = document.getElementById('rankingList');
+    const visibleCats = getVisibleCats();
     // 确保每只猫的成长数据是最新的
-    catsData.forEach(function(cat) {
+    visibleCats.forEach(function(cat) {
         if (typeof updateCatGrowth === 'function') {
             updateCatGrowth(cat);
         }
     });
-    var sortedCats = catsData.slice().sort(function(a, b) {
+    var sortedCats = visibleCats.slice().sort(function(a, b) {
         return (b.exp || 0) - (a.exp || 0);
     });
 
@@ -1094,6 +1619,140 @@ function renderRanking() {
     });
 }
 
+// ===== 双猫萌力擂台 =====
+
+const ARENA_THEMES = [
+    { title: '今日谁更可爱？', subtitle: '凭第一眼心动，选出今天的可爱担当' },
+    { title: '最贪吃猫咪评选', subtitle: '谁是小鱼干的头号粉丝？' },
+    { title: '最佳睡姿大赏', subtitle: '选出最有治愈力的瞌睡虫' },
+    { title: '粘人功力大比拼', subtitle: '谁一靠近就想贴贴？' },
+    { title: '好奇宝宝争霸赛', subtitle: '谁是最爱探索世界的冒险家？' }
+];
+
+let currentArena = null;
+
+function createArenaMatchup() {
+    const visibleCats = getVisibleCats();
+    if (visibleCats.length < 2) {
+        currentArena = null;
+        return;
+    }
+    const firstIndex = Math.floor(Math.random() * visibleCats.length);
+    let secondIndex = Math.floor(Math.random() * (visibleCats.length - 1));
+    if (secondIndex >= firstIndex) secondIndex += 1;
+    const theme = ARENA_THEMES[Math.floor(Math.random() * ARENA_THEMES.length)];
+    currentArena = {
+        id: 'pk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+        catIds: [visibleCats[firstIndex].id, visibleCats[secondIndex].id],
+        theme
+    };
+}
+
+function renderArena() {
+    const body = document.getElementById('arenaBody');
+    const title = document.getElementById('arenaTitle');
+    const subtitle = document.querySelector('.arena-subtitle');
+    const feedback = document.getElementById('arenaFeedback');
+    if (!body) return;
+
+    const visibleCats = getVisibleCats();
+    if (visibleCats.length < 2) {
+        body.innerHTML = '<div class="arena-empty">至少需要两只猫咪才能开启擂台～</div>';
+        return;
+    }
+    if (!currentArena || currentArena.catIds.some(id => !visibleCats.some(cat => cat.id === id))) {
+        createArenaMatchup();
+    }
+    if (!currentArena) return;
+
+    const cats = currentArena.catIds.map(id => visibleCats.find(cat => cat.id === id));
+    const selectedId = window.CatPlay ? window.CatPlay.getPkVote(currentArena.id) : null;
+    const tallies = cats.map(cat => window.CatPlay ? window.CatPlay.getPkTally(cat.id) : 0);
+    const totalVotes = tallies[0] + tallies[1];
+    const percentages = tallies.map(value => totalVotes ? Math.round(value / totalVotes * 100) : 0);
+    title.textContent = currentArena.theme.title;
+    if (subtitle) subtitle.textContent = currentArena.theme.subtitle + ' · 投票即点亮邮票';
+    if (feedback && selectedId) feedback.textContent = '';
+
+    body.innerHTML = '<div class="arena-versus">' + cats.map(function (cat, index) {
+        const selected = selectedId === cat.id;
+        const traits = (cat.traits || []).slice(0, 3).map(trait => '<span class="arena-tag">' + escapeHTML(trait) + '</span>').join('');
+        return '' +
+            '<article class="arena-contender' + (selected ? ' is-selected' : '') + '">' +
+                '<div class="arena-photo-wrap">' +
+                    '<img class="arena-photo" src="' + escapeHTML(cat.img) + '" alt="' + escapeHTML(cat.name) + '" data-fallback-src="' + escapeHTML(placeholderUrl(cat.name, 360, 280)) + '">' +
+                    '<span class="arena-level">' + escapeHTML(cat.growthEmoji || '🌱') + ' Lv.' + (cat.growthLevel || 1) + '</span>' +
+                '</div>' +
+                '<h3 class="arena-cat-name">' + escapeHTML(cat.name) + '</h3>' +
+                '<p class="arena-cat-breed">' + escapeHTML(cat.breed) + '</p>' +
+                '<div class="arena-tags">' + traits + '</div>' +
+                '<div class="arena-vote-meta"><span>' + tallies[index] + ' 票</span><strong>' + percentages[index] + '%</strong></div>' +
+                '<div class="arena-progress"><span style="width:' + percentages[index] + '%"></span></div>' +
+                '<button type="button" class="arena-vote-btn" data-cat-id="' + escapeHTML(cat.id) + '"' + (selectedId ? ' disabled' : '') + '>' +
+                    (selected ? '✅ 已投它一票' : selectedId ? '下次再宠你' : '🐾 投它一票') +
+                '</button>' +
+            '</article>' +
+            (index === 0 ? '<div class="arena-vs" aria-hidden="true">VS</div>' : '');
+    }).join('') + '</div>';
+
+    body.querySelectorAll('.arena-vote-btn').forEach(function (button) {
+        button.addEventListener('click', function () {
+            voteArenaCat(button.dataset.catId, button);
+        });
+    });
+}
+
+function voteArenaCat(catId, button) {
+    if (!currentArena || !window.CatPlay) return;
+    const existingVote = window.CatPlay.getPkVote(currentArena.id);
+    if (existingVote) {
+        showToast('本轮已经投过票啦，换一组再战！', 'info');
+        return;
+    }
+    const cat = catsData.find(item => item.id === catId);
+    if (!cat) return;
+    const collectedBefore = getCollectedAlbumCount();
+    const vote = window.CatPlay.castPkVote(currentArena.id, catId);
+    if (!vote) return;
+    applyRecordedInteraction(cat, vote.interaction, 'arena', collectedBefore);
+
+    const feedback = document.getElementById('arenaFeedback');
+    if (feedback) {
+        feedback.textContent = '🎉 ' + cat.name + ' 获得你的宝贵一票，+5 EXP！';
+        feedback.classList.remove('pop');
+        void feedback.offsetWidth;
+        feedback.classList.add('pop');
+    }
+    if (button) {
+        const rect = button.getBoundingClientRect();
+        const container = document.getElementById('easterEggParticles');
+        if (container) {
+            ['💖', '✨', '🐾'].forEach(function (symbol, index) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.textContent = symbol;
+                particle.style.left = (rect.left + rect.width / 2) + 'px';
+                particle.style.top = rect.top + 'px';
+                particle.style.setProperty('--tx', ((index - 1) * 45) + 'px');
+                particle.style.setProperty('--ty', '-80px');
+                container.appendChild(particle);
+                setTimeout(() => particle.remove(), 1500);
+            });
+        }
+    }
+}
+
+function setupArena() {
+    const refreshBtn = document.getElementById('arenaRefreshBtn');
+    if (!refreshBtn) return;
+    refreshBtn.addEventListener('click', function () {
+        createArenaMatchup();
+        renderArena();
+        const feedback = document.getElementById('arenaFeedback');
+        if (feedback) feedback.textContent = '';
+    });
+}
+
 /**
  * 随机事件系统
  */
@@ -1111,25 +1770,109 @@ function startRandomEvents() {
         { icon: '💖', text: '某只猫咪悄悄打动了所有人的心！' }
     ];
 
-    async function showRandomEvent() {
-        if (catsData.length === 0) return;
-        var randomCat = catsData[Math.floor(Math.random() * catsData.length)];
-        var event = eventTemplates[Math.floor(Math.random() * eventTemplates.length)];
-        var toast = document.getElementById('randomEventToast');
-        var icon = document.getElementById('eventIcon');
-        var text = document.getElementById('eventText');
+    const toast = document.getElementById('randomEventToast');
+    const button = document.getElementById('eventRespondBtn');
+    let hideTimer = null;
+    let remaining = 4000;
+    let startedAt = 0;
+    let currentEventCatId = null;
+    let responded = false;
+    let eventsBound = false;
 
+    function startCountdown() {
+        if (!toast || !toast.classList.contains('show') || hideTimer) return;
+        if (toast.matches(':hover') || toast.contains(document.activeElement)) return;
+        startedAt = Date.now();
+        hideTimer = setTimeout(function () {
+            hideTimer = null;
+            toast.classList.remove('show');
+            currentEventCatId = null;
+        }, remaining);
+    }
+
+    function pauseCountdown() {
+        if (!hideTimer) return;
+        remaining = Math.max(0, remaining - (Date.now() - startedAt));
+        clearTimeout(hideTimer);
+        hideTimer = null;
+    }
+
+    function resumeCountdown() {
+        if (!toast || !toast.classList.contains('show') || hideTimer) return;
+        if (toast.matches(':hover') || toast.contains(document.activeElement)) return;
+        startCountdown();
+    }
+
+    function bindToastEvents() {
+        if (!toast || eventsBound) return;
+        eventsBound = true;
+        toast.addEventListener('mouseenter', pauseCountdown);
+        toast.addEventListener('mouseleave', resumeCountdown);
+        toast.addEventListener('focusin', pauseCountdown);
+        toast.addEventListener('focusout', function () {
+            setTimeout(resumeCountdown, 0);
+        });
+        if (button) {
+            button.addEventListener('click', respondToEvent);
+        }
+    }
+
+    function respondToEvent() {
+        if (!currentEventCatId || responded) return;
+        responded = true;
+        if (button) {
+            button.disabled = true;
+            button.textContent = '已围观 ✓';
+        }
+        const cat = catsData.find(item => item.id === currentEventCatId);
+        if (cat) {
+            recordLocalInteraction(cat.id, 3, 'event');
+            showToast('👏 已为 ' + cat.name + ' 蹭热度，+3 EXP！', 'success');
+            const container = document.getElementById('easterEggParticles');
+            const rect = button ? button.getBoundingClientRect() : null;
+            if (container && rect) {
+                ['💗', '✨', '💖'].forEach(function (symbol, index) {
+                    const particle = document.createElement('div');
+                    particle.className = 'particle';
+                    particle.textContent = symbol;
+                    particle.style.left = (rect.left + rect.width / 2) + 'px';
+                    particle.style.top = rect.top + 'px';
+                    particle.style.setProperty('--tx', ((index - 1) * 38) + 'px');
+                    particle.style.setProperty('--ty', '-70px');
+                    container.appendChild(particle);
+                    setTimeout(() => particle.remove(), 1400);
+                });
+            }
+        }
+        pauseCountdown();
+        remaining = 1600;
+        resumeCountdown();
+    }
+
+    async function showRandomEvent() {
+        const visibleCats = getVisibleCats();
+        if (visibleCats.length === 0) return;
+        const randomCat = visibleCats[Math.floor(Math.random() * visibleCats.length)];
+        const event = eventTemplates[Math.floor(Math.random() * eventTemplates.length)];
+        const icon = document.getElementById('eventIcon');
+        const text = document.getElementById('eventText');
+        if (!toast || !icon || !text) return;
+
+        pauseCountdown();
+        currentEventCatId = randomCat.id;
+        responded = false;
+        remaining = 4000;
         icon.textContent = event.icon;
         text.textContent = randomCat.name + '：' + event.text;
+        if (button) {
+            button.disabled = false;
+            button.textContent = '👏 围观点赞';
+        }
         toast.classList.add('show');
+        startCountdown();
 
-        setTimeout(() => {
-            toast.classList.remove('show');
-        }, 4000);
-
-        // 随机给这只猫增加浏览量
-        var updated = await updateCatStats(randomCat.id, { views: Math.floor(Math.random() * 5) + 1 }, { silent: true });
-        if (updated) {
+        const updated = await updateCatStats(randomCat.id, { views: Math.floor(Math.random() * 5) + 1 }, { silent: true });
+        if (updated && currentEventCatId === updated.id) {
             refreshCatCard(updated);
             renderDashboard();
             renderRanking();
@@ -1138,7 +1881,6 @@ function startRandomEvents() {
         }
     }
 
-    // 随机间隔 20-40 秒
     function scheduleNext() {
         const delay = 20000 + Math.random() * 20000;
         setTimeout(() => {
@@ -1147,6 +1889,7 @@ function startRandomEvents() {
         }, delay);
     }
 
+    bindToastEvents();
     scheduleNext();
 }
 
@@ -1156,7 +1899,7 @@ function startRandomEvents() {
  * 筛选、搜索、排序猫咪数据
  */
 function getFilteredCats() {
-    let filtered = [...catsData];
+    let filtered = [...getVisibleCats()];
 
     // 筛选
     if (currentFilter === 'favorited') {
@@ -1327,7 +2070,8 @@ function createCatCard(cat, index) {
                 '<h3 class="cat-name">' + escapeHTML(cat.name) + '</h3>' +
             '</div>' +
             '<p class="cat-breed">' + escapeHTML(cat.breed) + '</p>' +
-            '<p class="cat-age">🎂 ' + escapeHTML(cat.age) + '岁</p>' +
+            '<p class="cat-age">🎂 ' + escapeHTML(getCatAgeLabel(cat)) + '</p>' +
+            '<div class="cat-time-status" data-cat-time-status="' + escapeHTML(cat.id) + '">' + escapeHTML(getCatTimeStatus(cat)) + '</div>' +
             '<div class="cat-tags">' + traitsHTML + '</div>' +
             '<div class="cat-favorites">' +
                 '<span>🎾 ' + escapeHTML(cat.favorite || '未知') + '</span>' +
@@ -1444,6 +2188,7 @@ async function toggleLike(catId, btn, card) {
     }
     const cat = await updateCatStats(catId, { likes: 1 });
     if (!cat) return;
+    if (typeof markCatCollected === 'function') markCatCollected(cat.id);
 
     btn.classList.add('liked');
     btn.querySelector('span').textContent = '❤️';
@@ -1509,7 +2254,7 @@ async function toggleFavorite(catId, btn, card) {
  */
 async function shareCat(cat, btn) {
     const shareUrl = `${window.location.origin}${window.location.pathname}?cat=${cat.id}`;
-    var shareText = '我在猫咪图鉴发现了【' + cat.name + '】！它是 ' + cat.age + ' 岁的' + cat.breed + '，当前等级【' + (cat.growthTitle || cat.title || '新手萌猫') + '】。快来看看这只可爱猫咪吧 🐱';
+    var shareText = '我在猫咪图鉴发现了【' + cat.name + '】！它是 ' + getCatAgeLabel(cat) + '的' + cat.breed + '，当前等级【' + (cat.growthTitle || cat.title || '新手萌猫') + '】。快来看看这只可爱猫咪吧 🐱';
 
     // Call backend share API（仅登录用户计入服务端分享数）
     let updatedCat = null;
@@ -1558,10 +2303,15 @@ async function shareCat(cat, btn) {
  * 打开 Modal
  */
 function openModal(cat) {
+    stopCatSound();
     const overlay = document.getElementById('modalOverlay');
     const content = document.getElementById('modalContent');
     const likesCount = getLikesCount(cat);
+    const interactionCount = getGameInteractionCount(cat);
     const isFav = isFavorited(cat.id);
+    const isCompanion = companionCatId === cat.id;
+    content.dataset.catId = cat.id;
+    if (typeof markCatCollected === 'function') markCatCollected(cat.id);
 
     const traitsHTML = (cat.traits || []).map(trait =>
         `<span class="modal-tag">${escapeHTML(trait)}</span>`
@@ -1572,10 +2322,19 @@ function openModal(cat) {
              src="${escapeHTML(cat.img)}"
              alt="${escapeHTML(cat.name)}的特写照片"
              data-fallback-src="${escapeHTML(placeholderUrl(cat.name, 500, 300))}">
-        <h2 class="modal-name">${escapeHTML(cat.name)}</h2>
+        <div class="modal-title-row">
+            <h2 class="modal-name">${escapeHTML(cat.name)}</h2>
+            <button type="button" class="cat-sound-btn" id="modalSoundBtn" aria-label="听听${escapeHTML(cat.name)}的叫声" title="听听叫声">
+                <span aria-hidden="true">🔊</span>
+            </button>
+        </div>
         <p class="modal-breed">${escapeHTML(cat.breed)}</p>
-        <p class="modal-age">🎂 ${escapeHTML(cat.age)}岁 · ❤️ ${likesCount} 次点赞</p>
+        <p class="modal-age">🎂 ${escapeHTML(getCatAgeLabel(cat))} · ❤️ ${likesCount} 次点赞</p>
         <div class="modal-tags">${traitsHTML}</div>
+        <div class="modal-time-status" data-cat-time-status="${escapeHTML(cat.id)}">${escapeHTML(getCatTimeStatus(cat))}</div>
+        <button type="button" class="companion-select-btn${isCompanion ? ' is-selected' : ''}" id="modalCompanionBtn" data-companion-cat-id="${escapeHTML(cat.id)}" aria-pressed="${isCompanion}">
+            <span>${isCompanion ? '💖 已是本命陪伴' : '💖 设为本命陪伴'}</span>
+        </button>
 
         <div class="modal-section">
             <h3 class="modal-section-title">📖 关于 ${escapeHTML(cat.name)}</h3>
@@ -1612,7 +2371,7 @@ function openModal(cat) {
                 </div>
                 <div class="modal-kpi-item">
                     <span class="modal-kpi-icon">🎮</span>
-                    <span class="modal-kpi-value">${cat.gameInteractions || 0}</span>
+                    <span class="modal-kpi-value">${interactionCount}</span>
                     <span class="modal-kpi-label">互动</span>
                 </div>
             </div>
@@ -1632,6 +2391,8 @@ function openModal(cat) {
         </div>
 
         <div id="catStamps">${window.CatPlay ? window.CatPlay.renderStampSection(cat) : ''}</div>
+
+        ${renderCatRelations(cat)}
 
         <div style="display: flex; gap: 10px; margin-top: 20px;">
             <button class="modal-share-btn copy" id="modalLikeBtn">
@@ -1661,6 +2422,39 @@ function openModal(cat) {
 
     if (window.CatPlay) window.CatPlay.bindStampEvents(cat);
 
+    const soundBtn = document.getElementById('modalSoundBtn');
+    if (soundBtn) {
+        soundBtn.addEventListener('click', function () {
+            toggleCatSound(cat, soundBtn);
+        });
+    }
+
+    const companionBtn = document.getElementById('modalCompanionBtn');
+    if (companionBtn) {
+        companionBtn.addEventListener('click', function () {
+            setCompanionCat(cat.id);
+            const selected = companionCatId === cat.id;
+            this.classList.toggle('is-selected', selected);
+            this.setAttribute('aria-pressed', String(selected));
+            this.innerHTML = '<span>' + (selected ? '💖 已是本命陪伴' : '💖 设为本命陪伴') + '</span>';
+        });
+    }
+
+    content.querySelectorAll('.relation-card').forEach(function (relationCard) {
+        relationCard.addEventListener('click', function () {
+            const target = getCatById(this.dataset.targetId);
+            if (!target || !getVisibleCats().some(item => item.id === target.id)) return;
+            openModal(target);
+            content.scrollTo({ top: 0, behavior: 'smooth' });
+            if (typeof content.animate === 'function') {
+                content.animate([
+                    { opacity: 0.35, transform: 'translateY(14px) scale(0.985)' },
+                    { opacity: 1, transform: 'translateY(0) scale(1)' }
+                ], { duration: 280, easing: 'ease-out' });
+            }
+        });
+    });
+
     // Modal 内的点赞按钮
     document.getElementById('modalLikeBtn').addEventListener('click', async function() {
         if (!(window.Auth && window.Auth.isLoggedIn())) {
@@ -1671,6 +2465,7 @@ function openModal(cat) {
         const updated = await updateCatStats(cat.id, { likes: 1 });
         if (!updated) return;
         cat = updated;
+        if (typeof markCatCollected === 'function') markCatCollected(cat.id);
         this.innerHTML = `<span>❤️</span> 点赞 (${getLikesCount(cat)})`;
         this.style.background = '#FF6B8A';
         this.style.color = 'white';
@@ -1739,7 +2534,7 @@ function openModal(cat) {
     var modalCopyTextBtn = document.getElementById('modalCopyTextBtn');
     if (modalCopyTextBtn) {
         modalCopyTextBtn.addEventListener('click', async function() {
-            var shareText = '我在猫咪图鉴发现了【' + cat.name + '】！它是 ' + cat.age + ' 岁的' + cat.breed + '，称号是【' + (cat.growthTitle || cat.title || '人气猫咪') + '】。快来看看这只可爱猫咪吧 🐱';
+            var shareText = '我在猫咪图鉴发现了【' + cat.name + '】！它是 ' + getCatAgeLabel(cat) + '的' + cat.breed + '，称号是【' + (cat.growthTitle || cat.title || '人气猫咪') + '】。快来看看这只可爱猫咪吧 🐱';
             var shareUrl = window.location.origin + window.location.pathname + '?cat=' + cat.id;
             try {
                 await updateCatStats(cat.id, { shares: 1 }, { silent: true });
@@ -1766,10 +2561,140 @@ function openModal(cat) {
     document.body.style.overflow = 'hidden';
 }
 
+function updateOpenModalInteraction(cat) {
+    const overlay = document.getElementById('modalOverlay');
+    const content = document.getElementById('modalContent');
+    if (!overlay || !content || !overlay.classList.contains('active') || content.dataset.catId !== cat.id) return;
+
+    const kpiItems = content.querySelectorAll('.modal-kpi-item');
+    const interactionItem = kpiItems[kpiItems.length - 1];
+    if (interactionItem) {
+        const value = interactionItem.querySelector('.modal-kpi-value');
+        if (value) value.textContent = getGameInteractionCount(cat);
+    }
+
+    const levelInfo = content.querySelector('.modal-level-info');
+    if (levelInfo) {
+        const level = getCatLevel(cat.exp || 0);
+        levelInfo.innerHTML = '<span class="level-badge">' + level.emoji + ' Lv.' + level.level + ' ' + level.title + '</span> · EXP: ' + (cat.exp || 0) + ' (进度 ' + getLevelProgress(cat.exp || 0) + '%)';
+    }
+}
+
+let activeCatSound = null;
+
+function stopCatSound() {
+    if (!activeCatSound) return;
+    const sound = activeCatSound;
+    activeCatSound = null;
+    clearTimeout(sound.timer);
+    try {
+        sound.master.gain.cancelScheduledValues(sound.context.currentTime);
+        sound.master.gain.setTargetAtTime(0.0001, sound.context.currentTime, 0.02);
+    } catch (e) {}
+    sound.nodes.forEach(node => {
+        try { node.stop(); } catch (e) {}
+        try { node.disconnect(); } catch (e) {}
+    });
+    setTimeout(function () {
+        try { sound.context.close(); } catch (e) {}
+    }, 120);
+    if (sound.button) {
+        sound.button.classList.remove('is-playing');
+        sound.button.innerHTML = '<span aria-hidden="true">🔊</span>';
+        sound.button.setAttribute('aria-pressed', 'false');
+    }
+}
+
+function toggleCatSound(cat, button) {
+    if (activeCatSound && activeCatSound.catId === cat.id) {
+        stopCatSound();
+        return;
+    }
+    stopCatSound();
+
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+        showToast('当前浏览器暂不支持语音合成', 'info');
+        return;
+    }
+
+    try {
+        const context = new AudioContextClass();
+        const master = context.createGain();
+        master.gain.setValueAtTime(0.0001, context.currentTime);
+        master.gain.exponentialRampToValueAtTime(0.16, context.currentTime + 0.04);
+        master.connect(context.destination);
+        const nodes = [];
+        const traits = Array.isArray(cat.traits) ? cat.traits : [];
+        const isSleepy = traits.some(trait => trait === '安静' || trait === '爱睡觉');
+        const isClingy = traits.includes('粘人');
+        const isActive = traits.some(trait => trait === '活泼' || trait === '好奇');
+
+        if (isSleepy) {
+            const duration = 1.25;
+            const buffer = context.createBuffer(1, Math.floor(context.sampleRate * duration), context.sampleRate);
+            const channel = buffer.getChannelData(0);
+            let last = 0;
+            for (let i = 0; i < channel.length; i += 1) {
+                last = (last + (Math.random() * 2 - 1) * 0.02) / 1.02;
+                channel[i] = last * 3.5;
+            }
+            const source = context.createBufferSource();
+            source.buffer = buffer;
+            const filter = context.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 240;
+            const purrGain = context.createGain();
+            purrGain.gain.value = 0.55;
+            const lfo = context.createOscillator();
+            const lfoGain = context.createGain();
+            lfo.frequency.value = 24;
+            lfoGain.gain.value = 0.22;
+            lfo.connect(lfoGain);
+            lfoGain.connect(purrGain.gain);
+            source.connect(filter);
+            filter.connect(purrGain);
+            purrGain.connect(master);
+            source.start();
+            lfo.start();
+            nodes.push(source, lfo);
+        } else {
+            const phrases = isActive ? [[0, 720, 980, 0.16], [0.22, 820, 1080, 0.14]] : [[0, isClingy ? 520 : 610, isClingy ? 840 : 900, 0.28]];
+            phrases.forEach(function (phrase) {
+                const oscillator = context.createOscillator();
+                const gain = context.createGain();
+                const start = context.currentTime + phrase[0];
+                oscillator.type = isClingy ? 'sine' : 'triangle';
+                oscillator.frequency.setValueAtTime(phrase[1], start);
+                oscillator.frequency.exponentialRampToValueAtTime(phrase[2], start + phrase[3]);
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.exponentialRampToValueAtTime(0.55, start + 0.025);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + phrase[3]);
+                oscillator.connect(gain);
+                gain.connect(master);
+                oscillator.start(start);
+                oscillator.stop(start + phrase[3] + 0.03);
+                nodes.push(oscillator);
+            });
+        }
+
+        activeCatSound = { catId: cat.id, context, master, nodes, button, timer: null };
+        button.classList.add('is-playing');
+        button.innerHTML = '<span aria-hidden="true">💗</span>';
+        button.setAttribute('aria-pressed', 'true');
+        activeCatSound.timer = setTimeout(stopCatSound, isSleepy ? 1400 : 900);
+        if (context.state === 'suspended') context.resume().catch(function () {});
+    } catch (e) {
+        stopCatSound();
+        showToast('声音播放失败，请再试一次', 'error');
+    }
+}
+
 /**
  * 关闭 Modal
  */
 function closeModal() {
+    stopCatSound();
     const overlay = document.getElementById('modalOverlay');
     overlay.classList.remove('active');
     document.body.style.overflow = '';
@@ -1823,6 +2748,19 @@ function setupSort() {
 
 // ===== 导航 =====
 
+function getScrollTarget(targetId) {
+    if (targetId === 'cats-section') {
+        return document.querySelector('#cats-section .search-container');
+    }
+    return document.getElementById(targetId);
+}
+
+function scrollToTarget(target) {
+    if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
 function setupNavigation() {
     const navToggle = document.getElementById('navToggle');
     const navMenu = document.getElementById('navMenu');
@@ -1871,10 +2809,10 @@ function setupNavigation() {
                     break;
             }
 
-            const target = document.getElementById(targetId);
+            const target = getScrollTarget(targetId);
             if (target) {
                 e.preventDefault();
-                target.scrollIntoView({ behavior: 'smooth' });
+                scrollToTarget(target);
             }
         });
     });
@@ -2010,7 +2948,7 @@ function renderMyUploads() {
                 '<img class="my-cat-thumb" src="' + escapeHTML(cat.img) + '" alt="' + escapeHTML(cat.name) + '" data-fallback-src="' + escapeHTML(placeholderUrl(cat.name, 150, 100)) + '">' +
                 '<div class="my-cat-info">' +
                   '<h4 class="my-cat-name">' + escapeHTML(cat.name) + '</h4>' +
-                  '<p class="my-cat-breed">' + escapeHTML(cat.breed) + ' · ' + escapeHTML(cat.age) + '岁</p>' +
+                  '<p class="my-cat-breed">' + escapeHTML(cat.breed) + ' · ' + escapeHTML(getCatAgeLabel(cat)) + '</p>' +
                   '<div class="cat-tags">' + traitsHTML + '</div>' +
                   '<span class="my-cat-likes">❤️ ' + likesCount + '</span>' +
                 '</div>' +
@@ -2057,7 +2995,7 @@ function renderAdminTable() {
                 </td>
                 <td>${escapeHTML(cat.name)}</td>
                 <td>${escapeHTML(cat.breed)}</td>
-                <td>${escapeHTML(cat.age)}</td>
+                <td>${escapeHTML(getCatAgeLabel(cat))}</td>
                 <td><div class="admin-traits">${cat.traits.map(trait => `<span>${escapeHTML(trait)}</span>`).join('')}</div></td>
                 <td>${cat.exp || 0}</td>
                 <td>Lv.${cat.level || cat.growthLevel || 1} ${escapeHTML(cat.title || cat.growthTitle || '新手萌猫')}</td>
@@ -2689,7 +3627,7 @@ function setupUploadForm() {
         traitsValidation.classList.remove('show');
 
         // 滚动到猫咪展示区
-        document.getElementById('cats-section').scrollIntoView({ behavior: 'smooth' });
+        scrollToTarget(getScrollTarget('cats-section'));
 
         // 更新导航高亮
         document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
@@ -2708,7 +3646,7 @@ function renderFavoritesSection() {
         return;
     }
 
-    const favoriteCats = catsData.filter(cat => isFavorited(cat.id));
+    const favoriteCats = getVisibleCats().filter(cat => isFavorited(cat.id));
 
     if (favoriteCats.length === 0) {
         favoritesGrid.innerHTML = '';
@@ -2879,9 +3817,10 @@ function initYarnGame() {
         if (window.CatPlay) window.CatPlay.onYarnCaught(score);
         showScoreTemporarily();
 
-        // 随机给一只猫增加互动（每3次抓取触发一次）
-        if (score % 3 === 0 && catsData.length > 0) {
-            const randomCat = catsData[Math.floor(Math.random() * catsData.length)];
+        // 随机给一只可见猫增加互动（每3次抓取触发一次）
+        const visibleCats = getVisibleCats();
+        if (score % 3 === 0 && visibleCats.length > 0) {
+            const randomCat = visibleCats[Math.floor(Math.random() * visibleCats.length)];
             const updated = await updateCatStats(randomCat.id, { gameInteractions: 1 }, { silent: true });
             const activeCat = updated || randomCat;
             if (updated) {
@@ -2924,24 +3863,171 @@ function initYarnGame() {
     });
 }
 
+// ===== 全图鉴集邮册 =====
+
+function getAlbumCats() {
+    return getVisibleCats();
+}
+
+function getCollectedAlbumCount() {
+    if (!window.CatPlay) return 0;
+    const collected = new Set(window.CatPlay.getCollectedIds());
+    return getAlbumCats().filter(cat => collected.has(cat.id)).length;
+}
+
+function markCatCollected(catId) {
+    if (!window.CatPlay || !getAlbumCats().some(cat => cat.id === catId)) return false;
+    const before = getCollectedAlbumCount();
+    const isNew = window.CatPlay.markCollected(catId);
+    updateFooterStats();
+    checkAlbumCompletion(before);
+    return isNew;
+}
+
+function checkAlbumCompletion(collectedBefore) {
+    const albumCats = getAlbumCats();
+    const collectedNow = getCollectedAlbumCount();
+    if (albumCats.length > 0 && collectedBefore < albumCats.length && collectedNow === albumCats.length) {
+        setTimeout(celebrateCollectionComplete, 350);
+    }
+}
+
+function celebrateCollectionComplete() {
+    const overlay = document.getElementById('collectionCompleteOverlay');
+    const text = document.getElementById('collectionCompleteText');
+    if (text) text.innerHTML = getAlbumCats().length + ' 只猫咪的邮票已全部点亮。<br>你就是今天的首席猫咪收藏家！';
+    if (overlay) overlay.classList.add('active');
+    syncBodyScrollLock();
+    const container = document.getElementById('easterEggParticles');
+    if (container) {
+        const symbols = ['🎉', '💖', '🐾', '✨', '🌟', '📮'];
+        for (let i = 0; i < 24; i += 1) {
+            const particle = document.createElement('div');
+            particle.className = 'particle';
+            particle.textContent = symbols[i % symbols.length];
+            particle.style.left = (30 + Math.random() * (window.innerWidth - 60)) + 'px';
+            particle.style.top = (window.innerHeight * 0.35 + Math.random() * 120) + 'px';
+            particle.style.setProperty('--tx', (Math.random() * 160 - 80) + 'px');
+            particle.style.setProperty('--ty', (-120 - Math.random() * 180) + 'px');
+            particle.style.animationDelay = (i * 0.035) + 's';
+            container.appendChild(particle);
+            setTimeout(() => particle.remove(), 2600);
+        }
+    }
+}
+
+function renderCollectionAlbum() {
+    const grid = document.getElementById('albumGrid');
+    if (!grid) return;
+    const albumCats = getAlbumCats();
+    const collected = new Set(window.CatPlay ? window.CatPlay.getCollectedIds() : []);
+    const count = albumCats.filter(cat => collected.has(cat.id)).length;
+    const progressFill = document.getElementById('albumProgressFill');
+    const progressText = document.getElementById('albumProgressText');
+    const albumHint = document.getElementById('albumHint');
+    if (progressFill) progressFill.style.width = (albumCats.length ? count / albumCats.length * 100 : 0) + '%';
+    if (progressText) progressText.textContent = count + ' / ' + albumCats.length;
+    if (albumHint) albumHint.textContent = '集齐 ' + albumCats.length + ' 张邮票，解锁全图鉴达成纪念～';
+
+    grid.innerHTML = albumCats.map(function (cat, index) {
+        const isLit = collected.has(cat.id);
+        return '' +
+            '<button type="button" class="album-stamp' + (isLit ? ' is-lit' : '') + '" data-cat-id="' + escapeHTML(cat.id) + '" aria-label="' + escapeHTML(cat.name) + (isLit ? '，已点亮' : '，未点亮') + '">' +
+                '<span class="stamp-number">No. ' + String(index + 1).padStart(2, '0') + '</span>' +
+                '<span class="stamp-photo-wrap">' +
+                    '<img class="stamp-photo" src="' + escapeHTML(cat.img) + '" alt="' + escapeHTML(cat.name) + '" loading="lazy" data-fallback-src="' + escapeHTML(placeholderUrl(cat.name, 180, 180)) + '">' +
+                    (isLit ? '<span class="stamp-postmark">' + escapeHTML(cat.name) + '<small>' + escapeHTML(cat.breed) + '</small></span>' : '<span class="stamp-lock">?</span>') +
+                '</span>' +
+                '<span class="stamp-name">' + escapeHTML(cat.name) + '</span>' +
+                '<span class="stamp-status">' + (isLit ? '已点亮 ✓' : '待探索') + '</span>' +
+            '</button>';
+    }).join('');
+
+    grid.querySelectorAll('.album-stamp').forEach(function (stamp) {
+        stamp.addEventListener('click', function () {
+            const cat = catsData.find(item => item.id === stamp.dataset.catId);
+            if (!cat) return;
+            closeCollectionAlbum();
+            setTimeout(function () { openModal(cat); }, 180);
+        });
+    });
+}
+
+function openCollectionAlbum() {
+    renderCollectionAlbum();
+    const overlay = document.getElementById('albumModalOverlay');
+    if (overlay) overlay.classList.add('active');
+    syncBodyScrollLock();
+}
+
+function syncBodyScrollLock() {
+    const overlayIds = ['modalOverlay', 'albumModalOverlay', 'collectionCompleteOverlay', 'hiddenCatUnlockOverlay', 'posterModalOverlay', 'editModalOverlay', 'soulCatModal'];
+    const hasOpenOverlay = overlayIds.some(id => document.getElementById(id)?.classList.contains('active'));
+    document.body.style.overflow = hasOpenOverlay ? 'hidden' : '';
+}
+
+function closeCollectionAlbum() {
+    const overlay = document.getElementById('albumModalOverlay');
+    if (overlay) overlay.classList.remove('active');
+    syncBodyScrollLock();
+}
+
+function closeCollectionComplete() {
+    const overlay = document.getElementById('collectionCompleteOverlay');
+    if (overlay) overlay.classList.remove('active');
+    syncBodyScrollLock();
+}
+
+function setupCollectionAlbum() {
+    const openBtn = document.getElementById('albumOpenBtn');
+    const albumOverlay = document.getElementById('albumModalOverlay');
+    const closeBtn = document.getElementById('albumModalClose');
+    const completeOverlay = document.getElementById('collectionCompleteOverlay');
+    const completeClose = document.getElementById('collectionCompleteClose');
+    const completeBtn = document.getElementById('collectionCompleteBtn');
+
+    if (openBtn) openBtn.addEventListener('click', openCollectionAlbum);
+    if (closeBtn) closeBtn.addEventListener('click', closeCollectionAlbum);
+    if (albumOverlay) {
+        albumOverlay.addEventListener('click', function (event) {
+            if (event.target === albumOverlay) closeCollectionAlbum();
+        });
+    }
+    if (completeClose) completeClose.addEventListener('click', closeCollectionComplete);
+    if (completeOverlay) {
+        completeOverlay.addEventListener('click', function (event) {
+            if (event.target === completeOverlay) closeCollectionComplete();
+        });
+    }
+    if (completeBtn) {
+        completeBtn.addEventListener('click', function () {
+            closeCollectionComplete();
+            openCollectionAlbum();
+        });
+    }
+}
+
 // ===== 页脚统计 =====
 
 function updateFooterStats() {
     const statsEl = document.getElementById('footerStats');
-    const favCount = userFavorites.length;
-    const totalLikes = catsData.reduce((sum, cat) => sum + getLikesCount(cat), 0);
+    const visibleCats = getVisibleCats();
+    const visibleIds = new Set(visibleCats.map(cat => cat.id));
+    const favCount = userFavorites.filter(id => visibleIds.has(id)).length;
+    const totalLikes = visibleCats.reduce((sum, cat) => sum + getLikesCount(cat), 0);
     let yarnScore = 0;
     try {
-        yarnScore = window.CatPlay ? window.CatPlay.getYarnScore() : Number(localStorage.getItem('yarnScore') || 0);
+        yarnScore = window.CatPlay ? window.CatPlay.getYarnScore() : Number(safeStorageGet('yarnScore', '0'));
     } catch (e) {
         yarnScore = 0;
     }
     const fishCount = window.CatPlay ? window.CatPlay.getState().fishCount : 3;
-    const userCatsCount = catsData.filter(c => c.uploadedByUser).length;
+    const userCatsCount = visibleCats.filter(c => c.uploadedByUser).length;
+    const totalInteractions = visibleCats.reduce((sum, cat) => sum + getGameInteractionCount(cat), 0);
 
     // 找到最高等级的猫咪
     var highestCat = null;
-    catsData.forEach(function (c) {
+    visibleCats.forEach(function (c) {
         if (!highestCat || (c.growthLevel || 1) > (highestCat.growthLevel || 1)) {
             highestCat = c;
         }
@@ -2954,7 +4040,19 @@ function updateFooterStats() {
     }
 
     statsEl.innerHTML =
-        '❤️ 收藏 ' + favCount + ' 只 · 👍 点赞 ' + totalLikes + ' 次 · 🧶 毛线球 ' + yarnScore + ' 分 · 🐟 小鱼干: ' + fishCount + ' · 📷 上传 ' + userCatsCount + ' 只' + topCatInfo;
+        '❤️ 收藏 ' + favCount + ' 只 · 👍 点赞 ' + totalLikes + ' 次 · 🎮 互动 ' + totalInteractions + ' 次 · 🧶 毛线球 ' + yarnScore + ' 分 · 🐟 小鱼干: ' + fishCount + ' · 📷 上传 ' + userCatsCount + ' 只' + topCatInfo;
+    const albumCats = getAlbumCats();
+    const albumCount = getCollectedAlbumCount();
+    const albumBtn = document.getElementById('albumOpenBtn');
+    if (albumBtn) {
+        albumBtn.innerHTML = '📮 图鉴探索度：<strong>' + albumCount + ' / ' + albumCats.length + '</strong>';
+    }
+    const albumProgressText = document.getElementById('albumProgressText');
+    const albumProgressFill = document.getElementById('albumProgressFill');
+    const albumHint = document.getElementById('albumHint');
+    if (albumProgressText) albumProgressText.textContent = albumCount + ' / ' + albumCats.length;
+    if (albumProgressFill) albumProgressFill.style.width = (albumCats.length ? albumCount / albumCats.length * 100 : 0) + '%';
+    if (albumHint) albumHint.textContent = '集齐 ' + albumCats.length + ' 张邮票，解锁全图鉴达成纪念～';
     if (window.CatPlay) window.CatPlay.renderAchievements();
 }
 
@@ -2964,10 +4062,10 @@ function setupSmoothScroll() {
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
         anchor.addEventListener('click', function(e) {
             const targetId = this.getAttribute('href').substring(1);
-            const target = document.getElementById(targetId);
+            const target = getScrollTarget(targetId);
             if (target) {
                 e.preventDefault();
-                target.scrollIntoView({ behavior: 'smooth' });
+                scrollToTarget(target);
             }
         });
     });
@@ -2995,6 +4093,7 @@ function checkUrlParams() {
 document.addEventListener('DOMContentLoaded', async () => {
     // 初始化主题（必须在其他渲染之前）
     initTheme();
+    loadFeatureState();
 
     // 初始化纯前端互动状态
     if (window.CatPlay) {
@@ -3015,8 +4114,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (window.CatPlay) window.CatPlay.applyBonuses();
 
-    // 渲染猫咪卡片
+    // 初始化本命陪伴、时辰状态与隐藏彩蛋
+    setupCompanion();
+    setupHiddenCatUnlock();
+    setupTimeStatusUpdates();
+
+    // 渲染猫咪卡片与擂台
     renderCats();
+    setupArena();
+    renderArena();
 
     // 设置筛选
     setupFilters();
@@ -3062,6 +4168,21 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (window.CatPlay) window.CatPlay.closeSoulModal();
                 return;
             }
+            var hiddenUnlockOverlay = document.getElementById('hiddenCatUnlockOverlay');
+            if (hiddenUnlockOverlay && hiddenUnlockOverlay.classList.contains('active')) {
+                closeHiddenCatUnlock();
+                return;
+            }
+            var completeOverlay = document.getElementById('collectionCompleteOverlay');
+            if (completeOverlay && completeOverlay.classList.contains('active')) {
+                closeCollectionComplete();
+                return;
+            }
+            var albumOverlay = document.getElementById('albumModalOverlay');
+            if (albumOverlay && albumOverlay.classList.contains('active')) {
+                closeCollectionAlbum();
+                return;
+            }
             var posterOverlay = document.getElementById('posterModalOverlay');
             if (posterOverlay && posterOverlay.classList.contains('active')) {
                 return; // poster.js 自己处理
@@ -3075,7 +4196,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-    // 初始化海报弹窗
+    // 初始化集邮册与海报弹窗
+    setupCollectionAlbum();
     if (typeof initPosterModal === 'function') {
         initPosterModal();
     }

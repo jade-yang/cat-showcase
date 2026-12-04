@@ -21,11 +21,19 @@
     let achievementQueue = [];
     let activeAchievementTimer = null;
 
+    function getVisibleCatList() {
+        return typeof global.getVisibleCats === 'function' ? global.getVisibleCats() : (getVisibleCatList());
+    }
+
     function createDefaultState() {
         return {
             version: 1,
             fishCount: 3,
             extraExp: {},
+            interactions: {},
+            pkVotes: {},
+            pkTally: {},
+            collected: [],
             feedCount: 0,
             stickers: {},
             achievements: {},
@@ -48,6 +56,26 @@
         Object.entries(asRecord(source.extraExp)).forEach(([catId, value]) => {
             if (catId) extraExp[catId] = safeCount(value);
         });
+
+        const interactions = {};
+        Object.entries(asRecord(source.interactions)).forEach(([catId, value]) => {
+            if (catId) interactions[catId] = safeCount(value);
+        });
+
+        const pkVotes = {};
+        Object.entries(asRecord(source.pkVotes)).forEach(([matchId, catId]) => {
+            if (matchId && typeof catId === 'string') pkVotes[matchId] = catId;
+        });
+
+        const pkTally = {};
+        Object.entries(asRecord(source.pkTally)).forEach(([catId, value]) => {
+            if (catId) pkTally[catId] = safeCount(value);
+        });
+
+        const collected = Array.from(new Set(
+            (Array.isArray(source.collected) ? source.collected : [])
+                .filter(catId => typeof catId === 'string' && catId)
+        ));
 
         const stickers = {};
         Object.entries(asRecord(source.stickers)).forEach(([catId, values]) => {
@@ -77,6 +105,10 @@
             version: 1,
             fishCount: safeCount(source.fishCount ?? 3),
             extraExp,
+            interactions,
+            pkVotes,
+            pkTally,
+            collected,
             feedCount: safeCount(source.feedCount),
             stickers,
             achievements,
@@ -127,6 +159,59 @@
         return safeCount(state.extraExp[catId]);
     }
 
+    function getInteractionCount(catId) {
+        return safeCount(state.interactions[catId]);
+    }
+
+    function getCollectedIds() {
+        return state.collected.slice();
+    }
+
+    function getCollectedCount() {
+        return state.collected.length;
+    }
+
+    function markCollected(catId) {
+        if (!catId || state.collected.includes(catId)) return false;
+        state.collected.push(catId);
+        persist();
+        return true;
+    }
+
+    function recordInteraction(catId, exp) {
+        if (!catId) return null;
+        state.interactions[catId] = getInteractionCount(catId) + 1;
+        state.extraExp[catId] = getBonusExp(catId) + Math.max(0, safeCount(exp));
+        markCollected(catId);
+        persist();
+        return {
+            interactions: getInteractionCount(catId),
+            bonusExp: getBonusExp(catId),
+            collectedCount: getCollectedCount()
+        };
+    }
+
+    function getPkVote(matchId) {
+        return state.pkVotes[matchId] || null;
+    }
+
+    function getPkTally(catId) {
+        return safeCount(state.pkTally[catId]);
+    }
+
+    function castPkVote(matchId, catId) {
+        if (!matchId || !catId || state.pkVotes[matchId]) return null;
+        state.pkVotes[matchId] = catId;
+        state.pkTally[catId] = getPkTally(catId) + 1;
+        const interaction = recordInteraction(catId, 5);
+        return {
+            matchId,
+            catId,
+            tally: getPkTally(catId),
+            interaction
+        };
+    }
+
     function addFish(amount) {
         state.fishCount += Math.max(0, safeCount(amount));
         persist();
@@ -173,7 +258,7 @@
     }
 
     function getFavoriteTraitCount(cats, favorites) {
-        const catList = Array.isArray(cats) ? cats : (global.catsData || []);
+        const catList = Array.isArray(cats) ? cats : (getVisibleCatList());
         const favoriteIds = Array.isArray(favorites) ? favorites : (global.userFavorites || []);
         const traits = new Set();
         catList.forEach(cat => {
@@ -283,9 +368,10 @@
     }
 
     function applyBonuses() {
-        const cats = global.catsData || [];
+        const cats = getVisibleCatList();
         cats.forEach(cat => {
             cat.localBonusExp = getBonusExp(cat.id);
+            cat.localInteractions = getInteractionCount(cat.id);
             if (typeof updateCatGrowth === 'function') updateCatGrowth(cat);
         });
         if (typeof saveGrowthData === 'function') saveGrowthData();
@@ -303,7 +389,7 @@
         if (typeof document === 'undefined') return;
         const container = document.getElementById('achievementBadges');
         if (!container) return;
-        const context = { cats: global.catsData, favorites: global.userFavorites, yarnScore: getYarnScore() };
+        const context = { cats: getVisibleCatList(), favorites: global.userFavorites, yarnScore: getYarnScore() };
         container.innerHTML = ACHIEVEMENTS.map(achievement => {
             const unlocked = !!state.achievements[achievement.id];
             const progress = Math.min(achievement.target, getAchievementProgress(achievement.id, context));
@@ -583,7 +669,7 @@
 
     function renderRandomSoulCat() {
         const content = document.getElementById('soulContent');
-        const cats = global.catsData || [];
+        const cats = getVisibleCatList();
         if (!content) return;
         if (cats.length === 0) {
             content.innerHTML = '<div class="soul-empty">猫咪们还在赶来的路上，请稍后再试～</div>';
@@ -605,7 +691,7 @@
             '</div>' +
             '<div class="soul-result-body">' +
             '<div class="soul-result-heading"><h3>' + escapeText(cat.name) + '</h3><span class="level-badge">' + levelInfo.emoji + ' Lv.' + levelInfo.level + ' ' + escapeText(levelInfo.title) + '</span></div>' +
-            '<p class="soul-result-breed">' + escapeText(cat.breed) + ' · ' + escapeText(cat.age) + ' 岁</p>' +
+            '<p class="soul-result-breed">' + escapeText(cat.breed) + ' · ' + escapeText(cat.ageLabel || (cat.age === 0 ? '神秘' : cat.age + '岁')) + '</p>' +
             '<div class="modal-tags soul-result-tags">' + tags + '</div>' +
             '<p class="soul-comment">“' + escapeText(comment) + '”</p>' +
             '<div class="soul-result-actions">' +
@@ -624,7 +710,7 @@
                 const favorited = typeof isFavorited === 'function' && isFavorited(cat.id);
                 favoriteButton.classList.toggle('favorited', favorited);
                 favoriteButton.innerHTML = '<span>' + (favorited ? '❤️' : '🤍') + '</span> ' + (favorited ? '已收藏' : '收藏它');
-                if (typeof checkAchievements === 'function') checkAchievements({ cats: global.catsData, favorites: global.userFavorites });
+                if (typeof checkAchievements === 'function') checkAchievements({ cats: getVisibleCatList(), favorites: global.userFavorites });
             });
         }
         const retryButton = document.getElementById('soulRetryBtn');
@@ -667,7 +753,7 @@
 
     function renderQuizIntro() {
         const content = document.getElementById('soulContent');
-        const lastCat = (global.catsData || []).find(cat => cat.id === state.lastTest?.catId);
+        const lastCat = (getVisibleCatList()).find(cat => cat.id === state.lastTest?.catId);
         if (!content) return;
         content.innerHTML = '<div class="soul-quiz-intro">' +
             '<div class="soul-quiz-orb" aria-hidden="true">🔮</div>' +
@@ -724,7 +810,7 @@
     }
 
     function finishSoulQuiz() {
-        const result = findSoulCat(global.catsData || [], quizAnswers);
+        const result = findSoulCat(getVisibleCatList(), quizAnswers);
         const content = document.getElementById('soulContent');
         if (!result || !result.cat || !content) {
             content.innerHTML = '<div class="soul-empty">暂时没有可匹配的猫咪，先随机抽一张吧～</div>';
@@ -763,6 +849,14 @@
         createDefaultState,
         normalizeState,
         getBonusExp,
+        getInteractionCount,
+        getCollectedIds,
+        getCollectedCount,
+        markCollected,
+        recordInteraction,
+        getPkVote,
+        getPkTally,
+        castPkVote,
         addFish,
         spendFish,
         recordFeed,
