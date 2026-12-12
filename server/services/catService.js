@@ -92,7 +92,8 @@ class CatService {
   }
 
   filterAndSort(query = {}) {
-    let cats = this.readCats();
+    // slice 复制一份再过滤/排序：sort 原地修改数组，直接用读缓存会污染缓存顺序，该顺序还可能被后续写操作固化到数据文件
+    let cats = this.readCats().slice();
     const keyword = typeof query.keyword === 'string' ? query.keyword.trim().toLowerCase() : '';
     const trait = typeof query.trait === 'string' ? query.trait.trim() : '';
     const sort = SORT_FIELDS.has(query.sort) ? query.sort : '';

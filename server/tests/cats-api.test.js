@@ -194,4 +194,14 @@ describe('cats API', () => {
     });
     assert.equal(invalid.response.status, 400);
   });
+
+  it('keeps the cached default order when a sorted request has no keyword or trait filter', async () => {
+    const sorted = await request('/api/cats?sort=likes&order=desc');
+    assert.equal(sorted.response.status, 200);
+    assert.deepEqual(sorted.body.data.map((cat) => cat.id), ['cat-002', 'cat-001']);
+
+    const defaultList = await request('/api/cats');
+    assert.equal(defaultList.response.status, 200);
+    assert.deepEqual(defaultList.body.data.map((cat) => cat.id), ['cat-001', 'cat-002']);
+  });
 });
