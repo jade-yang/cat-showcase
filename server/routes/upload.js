@@ -3,7 +3,29 @@ const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const multer = require('multer');
-const sharp = require('sharp');
+
+// Sharp 懒加载：仅在真正处理图片时才 require，避免 libvips 在空闲进程常驻内存
+// （实测常驻 +~10MB RSS / external，且默认内部缓存上限 50MB）。
+let sharpModule = null;
+function loadSharp() {
+  if (!sharpModule) {
+    sharpModule = require('sharp');
+    sharpModule.concurrency(1); // 单实例小内存部署，限制并行线程的额外缓冲
+    sharpModule.cache(false); // 关闭默认 50MB 内存缓存，避免处理过的图片副本滞留进程
+  }
+  return sharpModule;
+}
+
+// 串行化图片处理：避免多张大图同时解码导致峰值内存叠加（解码位图可达数十 MB/张）
+let sharpChain = Promise.resolve();
+function withSharpLimit(task) {
+  const run = sharpChain.then(task, task);
+  sharpChain = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 4096;
@@ -37,6 +59,7 @@ function detectImageType(buffer) {
 }
 
 async function reencodeImage(buffer) {
+  const sharp = loadSharp();
   const image = sharp(buffer, {
     limitInputPixels: MAX_INPUT_PIXELS,
     pages: 1,
@@ -109,7 +132,7 @@ function createUploadRouter(uploadDir, auth, options = {}) {
 
       let reencoded;
       try {
-        reencoded = await reencodeImage(req.file.buffer);
+        reencoded = await withSharpLimit(() => reencodeImage(req.file.buffer));
       } catch (reencodeError) {
         res.status(400).json({ success: false, message: '图片内容无效、尺寸过大或处理后超出限制' });
         return;

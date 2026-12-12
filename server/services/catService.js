@@ -25,7 +25,16 @@ class CatService {
   constructor({ dataFile, seedData = [] }) {
     this.dataFile = dataFile;
     this.seedData = seedData;
+    // 读缓存：以文件 stat(mtime+ctime+size) 为键，未变更时直接返回内存副本，
+    // 避免每次请求都全量读盘 + JSON.parse + normalizeCat（含 growth 计算）。
+    // 外部直接改文件（测试、管理员手动编辑）会改变 stat，下次读自动失效重载。
+    this._cache = null;
+    this._cacheKey = '';
     this.ensureDataFile();
+  }
+
+  _statKey(stat) {
+    return stat ? `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}` : '';
   }
 
   ensureDataFile() {
@@ -36,13 +45,31 @@ class CatService {
   }
 
   readCats() {
+    let stat = null;
+    try {
+      stat = fs.statSync(this.dataFile);
+    } catch (error) {
+      // 文件缺失时走原有错误路径
+    }
+    const key = this._statKey(stat);
+    if (this._cache && key && key === this._cacheKey) {
+      return this._cache;
+    }
+
     try {
       const raw = fs.readFileSync(this.dataFile, 'utf8');
       const parsed = raw.trim() ? JSON.parse(raw) : [];
       if (!Array.isArray(parsed)) {
         throw new HttpError(500, '猫咪数据文件格式错误');
       }
-      return parsed.map((cat) => this.normalizeCat(cat));
+      const cats = parsed.map((cat) => this.normalizeCat(cat));
+      this._cache = cats;
+      try {
+        this._cacheKey = this._statKey(fs.statSync(this.dataFile));
+      } catch (error) {
+        this._cacheKey = '';
+      }
+      return cats;
     } catch (error) {
       if (error instanceof HttpError) throw error;
       throw new HttpError(500, '读取猫咪数据失败');
@@ -54,6 +81,13 @@ class CatService {
     const tempFile = `${this.dataFile}.${process.pid}.tmp`;
     fs.writeFileSync(tempFile, JSON.stringify(normalized, null, 2), 'utf8');
     fs.renameSync(tempFile, this.dataFile);
+    // 回写后刷新缓存键，下次读直接命中新副本
+    this._cache = normalized;
+    try {
+      this._cacheKey = this._statKey(fs.statSync(this.dataFile));
+    } catch (error) {
+      this._cacheKey = '';
+    }
     return normalized;
   }
 

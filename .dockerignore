@@ -6,6 +6,9 @@ npm-debug.log
 .env
 .env.*
 .env.local
+server/.env
+server/.env.*
+server/.env.local
 .DS_Store
 Thumbs.db
 coverage

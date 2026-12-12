@@ -16,8 +16,8 @@ function createRateLimiter({ windowMs, max, keyGenerator, message = '请求过�
     const bucket = buckets.get(key);
 
     if (!bucket || now >= bucket.resetAt) {
-      // 机会性清理，避免 Map 无界增长
-      if (buckets.size > 5000) {
+      // 机会性清理，避免 Map 无界增长（小内存部署，阈值压低到 1000）
+      if (buckets.size > 1000) {
         for (const [bucketKey, value] of buckets) {
           if (now >= value.resetAt) buckets.delete(bucketKey);
         }
