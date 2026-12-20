@@ -224,7 +224,8 @@ function createApp(options = {}) {
       res.redirect(302, '/');
       return;
     }
-    res.sendFile(path.join(staticDir, 'admin.html'));
+    // Express 5：使用 root 选项，避免绝对路径中的隐藏目录被 sendFile 拒绝
+    res.sendFile('admin.html', { root: staticDir });
   });
 
   app.get('/admin.html', (req, res) => {
@@ -238,7 +239,7 @@ function createApp(options = {}) {
 
   // 首页仅对根路径提供；未知路径交给统一 404，避免把任意路径都回成首页
   app.get('/', (req, res) => {
-    res.sendFile(path.join(staticDir, 'index.html'));
+    res.sendFile('index.html', { root: staticDir });
   });
 
   app.use((req, res) => {
@@ -267,7 +268,9 @@ function createApp(options = {}) {
 if (require.main === module) {
   const port = Number(process.env.PORT || 3000);
   const app = createApp();
-  app.listen(port, () => {
+  app.listen(port, (error) => {
+    // Express 5：监听失败（如 EADDRINUSE）会作为参数传给回调，而非直接抛出
+    if (error) throw error;
     console.log(`Cat showcase server running at http://localhost:${port}`);
   });
 }

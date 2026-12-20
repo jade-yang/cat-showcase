@@ -27,10 +27,12 @@ function createAdminRouter(catService, commentService, userService, auth) {
 
   // POST /api/admin/cats - 管理员新增猫咪
   router.post('/cats', (req, res) => {
-    const { isSystemCat, uploaderId, uploaderName } = req.body;
+    // Express 5：未解析请求体时 req.body 为 undefined，按空对象处理
+    const body = req.body || {};
+    const { isSystemCat, uploaderId, uploaderName } = body;
 
     // 管理员可选择设置为系统猫咪（非用户上传）
-    const payload = { ...req.body };
+    const payload = { ...body };
     if (isSystemCat) {
       payload.uploadedByUser = false;
       delete payload.uploaderId;
