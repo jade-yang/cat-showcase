@@ -8,6 +8,25 @@ function httpError(status, message) {
   return error;
 }
 
+// Express 5 对重复查询参数会返回数组；仅取首个字符串值，忽略其他类型
+function firstQueryValue(value) {
+  if (Array.isArray(value)) {
+    return value.find((item) => typeof item === 'string') || '';
+  }
+  return typeof value === 'string' ? value : '';
+}
+
+const USER_SORT_FIELDS = new Set(['username', 'createdAt']);
+const USER_SORT_ORDERS = new Set(['asc', 'desc']);
+
+function parseUserSort(rawSort) {
+  const [field, order] = firstQueryValue(rawSort).split('-');
+  if (USER_SORT_FIELDS.has(field) && USER_SORT_ORDERS.has(order)) {
+    return { field, order };
+  }
+  return { field: 'createdAt', order: 'desc' };
+}
+
 /**
  * 创建管理员路由
  * 所有路由需要 auth.required + checkAdmin 双重保护
@@ -167,8 +186,7 @@ function createAdminRouter(catService, commentService, userService, auth) {
   // GET /api/admin/users - 列出所有用户（不含 passwordHash）
   router.get('/users', (req, res) => {
     const users = userService.readUsers().map(u => userService.sanitizeUser(u));
-    const keyword = (req.query.keyword || '').toLowerCase().trim();
-    const sort = req.query.sort || 'createdAt-desc';
+    const keyword = firstQueryValue(req.query.keyword).toLowerCase().trim();
 
     let list = users;
     if (keyword) {
@@ -179,12 +197,11 @@ function createAdminRouter(catService, commentService, userService, auth) {
       );
     }
 
-    const [field, order] = sort.split('-');
+    const { field, order } = parseUserSort(req.query.sort);
     list.sort((a, b) => {
       let r = 0;
       if (field === 'username') r = a.username.localeCompare(b.username, 'zh-CN');
-      else if (field === 'createdAt') r = new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
-      else r = 0;
+      else r = new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
       return order === 'asc' ? r : -r;
     });
 

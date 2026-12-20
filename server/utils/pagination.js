@@ -1,8 +1,20 @@
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 100;
 
+// Express 5 对重复查询参数会返回数组；取首个字符串值，避免 Number([...]) 产生意外结果
+function firstValue(value) {
+  if (Array.isArray(value)) {
+    return value.find((item) => typeof item === 'string');
+  }
+  return value;
+}
+
 function positiveInteger(value, fallback) {
-  const parsed = Number(value);
+  const candidate = firstValue(value);
+  if (typeof candidate !== 'string' && typeof candidate !== 'number') {
+    return fallback;
+  }
+  const parsed = Number(candidate);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
