@@ -96,10 +96,31 @@ const CLIENT_ERROR_MESSAGES = {
   429: '请求过于频繁'
 };
 
+const FILE_ERROR_CODES = new Set([
+  'ENOENT',
+  'EACCES',
+  'EPERM',
+  'EISDIR',
+  'ENOTDIR',
+  'EMFILE',
+  'ENFILE',
+  'ELOOP',
+  'ENAMETOOLONG',
+  'EROFS'
+]);
+
+function isFileSystemError(error) {
+  return Boolean(error) && (
+    (typeof error.code === 'string' && FILE_ERROR_CODES.has(error.code)) ||
+    typeof error.syscall === 'string'
+  );
+}
+
 function isRawFrameworkError(error) {
   return Boolean(error) && (
     error.name === 'MulterError' ||
     error.name === 'SyntaxError' ||
+    typeof error.expose === 'boolean' ||
     (typeof error.type === 'string' && FRAMEWORK_ERROR_TYPES.has(error.type))
   );
 }
@@ -254,7 +275,9 @@ function createApp(options = {}) {
       message = '服务器错误';
     } else if (typeof error.userMessage === 'string') {
       message = error.userMessage;
-    } else if (isRawFrameworkError(error)) {
+    } else if (isRawFrameworkError(error) || isFileSystemError(error)) {
+      // 静态文件/发送文件错误（如 ENOENT）与框架错误不回显原始 message，
+      // 避免泄露服务器绝对路径或内部细节。
       message = CLIENT_ERROR_MESSAGES[status] || '请求无效';
     } else {
       message = error.message || CLIENT_ERROR_MESSAGES[status] || '请求无效';
