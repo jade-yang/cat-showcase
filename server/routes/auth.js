@@ -110,6 +110,10 @@ function createAuthRouter(userService, auth, options = {}) {
         }
         res.json({ success: true, data: result });
       } catch (error) {
+        if (error.status === 401 && loginAccountLimiter && loginAccountLimiter.recordFailure) {
+          // 仅对凭据错误计入账号维度退避；账号不存在与密码错误响应一致，不泄露账号是否存在
+          loginAccountLimiter.recordFailure(req);
+        }
         if (error.status) {
           res.status(error.status).json({ success: false, message: error.message });
         } else {

@@ -1,0 +1,392 @@
+const assert = require('node:assert/strict');
+const { after, before, describe, it } = require('node:test');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+
+process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'test-admin-password';
+
+const { createApp, resolveTrustProxySetting } = require('../server');
+const { createRateLimiter, accountRateLimitKey } = require('../middleware/rateLimit');
+
+function requestJson(baseUrl, pathname, options = {}) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(pathname, baseUrl);
+    const payload = options.body === undefined
+      ? null
+      : (typeof options.body === 'string' ? options.body : JSON.stringify(options.body));
+    const headers = { ...(options.headers || {}) };
+    if (payload !== null) {
+      headers['content-type'] = headers['content-type'] || 'application/json';
+      headers['content-length'] = Buffer.byteLength(payload);
+    }
+    const req = http.request({
+      hostname: url.hostname,
+      port: url.port,
+      path: url.pathname + url.search,
+      method: options.method || 'GET',
+      headers
+    }, (res) => {
+      let text = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => { text += chunk; });
+      res.on('end', () => {
+        let body = null;
+        try { body = JSON.parse(text); } catch (e) { /* 非 JSON */ }
+        resolve({ status: res.statusCode, headers: res.headers, body, text });
+      });
+    });
+    req.on('error', reject);
+    if (payload !== null) req.write(payload);
+    req.end();
+  });
+}
+
+function makeMockResponse() {
+  const headers = {};
+  return {
+    statusCode: 200,
+    headers,
+    body: null,
+    setHeader(name, value) { headers[name.toLowerCase()] = String(value); },
+    status(code) { this.statusCode = code; return this; },
+    json(payload) { this.body = payload; return this; }
+  };
+}
+
+describe('RT-20261222-01 unit: account key & trust proxy parsing', () => {
+  it('uses a normalized, irreversible account-only digest key', () => {
+    const keyByEmail = accountRateLimitKey({
+      ip: '198.51.100.1',
+      headers: { 'x-forwarded-for': '203.0.113.1' },
+      body: { email: '  Victim@Example.COM ' }
+    });
+    const keyByUsername = accountRateLimitKey({
+      ip: '203.0.113.99',
+      headers: { 'x-forwarded-for': '203.0.113.88, 203.0.113.77' },
+      body: { username: 'victim@example.com' }
+    });
+
+    assert.equal(keyByEmail, keyByUsername);
+    assert.match(keyByEmail, /^acct:[a-f0-9]{64}$/);
+    assert.equal(keyByEmail.includes('victim'), false);
+    assert.equal(keyByEmail.includes('example'), false);
+  });
+
+  it('parses TRUST_PROXY safely (no numeric-string fallback surprises)', () => {
+    assert.equal(resolveTrustProxySetting(undefined), undefined);
+    assert.equal(resolveTrustProxySetting(''), undefined);
+    assert.equal(resolveTrustProxySetting('true'), 1);
+    assert.equal(resolveTrustProxySetting('false'), false);
+    assert.equal(resolveTrustProxySetting('1'), 1);
+    assert.equal(resolveTrustProxySetting('0'), 0);
+    assert.equal(resolveTrustProxySetting('loopback'), 'loopback');
+  });
+});
+
+describe('RT-20261222-01 unit: login failure exponential backoff', () => {
+  it('locks after threshold, doubles delay up to cap, recovers and resets on success', () => {
+    let current = 1_000_000;
+    const limiter = createRateLimiter({
+      windowMs: 15 * 60 * 1000,
+      max: 100,
+      message: '登录失败次数过多，请稍后再试',
+      keyGenerator: accountRateLimitKey,
+      backoff: { threshold: 2, baseMs: 30_000, maxMs: 120_000 },
+      now: () => current
+    });
+    const makeReq = () => ({ ip: '198.51.100.10', body: { email: 'Backoff@Test.com' } });
+
+    const invoke = (req) => {
+      const res = makeMockResponse();
+      let nextCalled = false;
+      limiter(req, res, () => { nextCalled = true; });
+      return { nextCalled, status: res.statusCode, body: res.body, retryAfter: res.headers['retry-after'] };
+    };
+
+    // 第 1 次失败：未锁定
+    let req = makeReq();
+    assert.equal(invoke(req).nextCalled, true);
+    limiter.recordFailure(req);
+    assert.equal(limiter.lockStatus(req).locked, false);
+    assert.equal(limiter.lockStatus(req).failures, 1);
+
+    // 第 2 次失败：达到阈值，锁定 30s
+    current += 1000;
+    req = makeReq();
+    assert.equal(invoke(req).nextCalled, true);
+    limiter.recordFailure(req);
+    assert.deepEqual(limiter.lockStatus(req), { locked: true, failures: 2, retryAfter: 30 });
+    const locked = invoke(req);
+    assert.equal(locked.nextCalled, false);
+    assert.equal(locked.status, 429);
+    assert.equal(locked.retryAfter, '30');
+
+    // 锁定到期后再次失败：退避翻倍到 60s
+    current += 30_001;
+    assert.equal(invoke(req).nextCalled, true);
+    limiter.recordFailure(req);
+    assert.equal(limiter.lockStatus(req).locked, true);
+    assert.equal(limiter.lockStatus(req).retryAfter, 60);
+
+    // 下一次失败：120s（达到上限）
+    current += 60_001;
+    assert.equal(invoke(req).nextCalled, true);
+    limiter.recordFailure(req);
+    assert.equal(limiter.lockStatus(req).retryAfter, 120);
+
+    // 再失败：指数继续增长但被 maxMs=120s 封顶
+    current += 120_001;
+    assert.equal(invoke(req).nextCalled, true);
+    limiter.recordFailure(req);
+    assert.equal(limiter.lockStatus(req).retryAfter, 120);
+
+    // 锁定时间结束后允许再次尝试（恢复）
+    current += 120_001;
+    assert.equal(invoke(req).nextCalled, true);
+
+    // 成功登录 reset 清零失败计数和锁定
+    limiter.reset(req);
+    assert.deepEqual(limiter.lockStatus(req), { locked: false, failures: 0, retryAfter: 0 });
+    limiter.recordFailure(req);
+    assert.equal(limiter.lockStatus(req).failures, 1);
+    assert.equal(limiter.lockStatus(req).locked, false);
+  });
+});
+
+describe('RT-20261222-01 integration: real IP + account lockout', () => {
+  let tempDir;
+  let server;
+  let baseUrl;
+
+  before(async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cat-rt01-'));
+    const catsFile = path.join(tempDir, 'cats.json');
+    const usersFile = path.join(tempDir, 'users.json');
+    fs.writeFileSync(catsFile, '[]');
+
+    const app = createApp({
+      dataFile: catsFile,
+      usersFile,
+      staticDir: tempDir,
+      uploadDir: path.join(tempDir, 'uploads'),
+      seedData: [],
+      trustProxy: 1
+    });
+    server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  after(async () => {
+    if (server) {
+      await new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    }
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  async function registerAccount(username, realIp = '198.51.100.2') {
+    const res = await requestJson(baseUrl, '/api/auth/register', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': realIp },
+      body: {
+        username,
+        displayName: username,
+        email: `${username}@example.com`,
+        password: 'password123'
+      }
+    });
+    assert.equal(res.status, 201);
+    return res.body.data;
+  }
+
+  function login(body, xff) {
+    return requestJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      headers: xff ? { 'x-forwarded-for': xff } : {},
+      body
+    });
+  }
+
+  it('accumulates same-account failures across different real IPs and returns 429 + Retry-After', async () => {
+    await registerAccount('rtvictim');
+    let last;
+    for (let i = 0; i < 11; i += 1) {
+      // 每次模拟不同 Cloudflare 边缘/真实客户端 IP，且左侧塞入伪造 XFF 值
+      last = await login(
+        { email: 'rtvictim@example.com', password: 'wrong-password' },
+        `10.0.0.${i + 1}, 203.0.113.${i + 1}`
+      );
+      if (i < 5) assert.equal(last.status, 401);
+    }
+    assert.equal(last.status, 429);
+    assert.ok(Number(last.headers['retry-after']) >= 1);
+  });
+
+  it('forged multi-value X-Forwarded-For cannot bypass account lockout or IP bucket isolation', async () => {
+    await registerAccount('xffvictim');
+    for (let i = 0; i < 5; i += 1) {
+      const res = await login(
+        { email: 'xffvictim@example.com', password: 'wrong-password' },
+        `192.0.2.${i + 1}, 203.0.113.40`
+      );
+      assert.equal(res.status, 401);
+    }
+    // 换掉右侧真实 IP 并继续塞伪造左侧值，账号维度仍应锁定
+    const blocked = await login(
+      { email: 'xffvictim@example.com', password: 'wrong-password' },
+      `192.0.2.200, 203.0.113.41`
+    );
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers['retry-after']) >= 1);
+
+    // 另一个账号不受影响（不误伤）
+    await registerAccount('xffother');
+    const other = await login(
+      { username: 'xffother', password: 'wrong-password' },
+      `203.0.113.40`
+    );
+    assert.equal(other.status, 401);
+  });
+
+  it('keeps trust-proxy rightmost address for IP bucket: forged left XFF shares one bucket', async () => {
+    // 使用独立的右侧真实 IP（203.0.113.50）打满注册限流桶（10 次/小时）
+    for (let i = 0; i < 10; i += 1) {
+      const res = await requestJson(baseUrl, '/api/auth/register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': `192.0.2.${i + 1}, 203.0.113.50` },
+        body: {}
+      });
+      assert.equal(res.status, 400);
+    }
+    const blocked = await requestJson(baseUrl, '/api/auth/register', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '198.18.0.99, 203.0.113.50' },
+      body: {}
+    });
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers['retry-after']) >= 1);
+
+    // 不同右侧真实 IP 不共用桶，不受伪造左侧值影响
+    const otherIp = await requestJson(baseUrl, '/api/auth/register', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '192.0.2.1, 203.0.113.51' },
+      body: {}
+    });
+    assert.equal(otherIp.status, 400);
+  });
+
+  it('resets account failure count after successful login and keeps uniform 401 responses', async () => {
+    await registerAccount('rtreset');
+    for (let i = 0; i < 4; i += 1) {
+      const res = await login(
+        { email: 'rtreset@example.com', password: 'wrong-password' },
+        `203.0.113.${60 + i}`
+      );
+      assert.equal(res.status, 401);
+    }
+    const success = await login(
+      { email: 'rtreset@example.com', password: 'password123' },
+      '203.0.113.70'
+    );
+    assert.equal(success.status, 200);
+
+    // 成功登录后失败计数已清零：两次错误仍应返回 401（若未重置，第 6 次已触发锁定）
+    const wrongA = await login(
+      { email: 'rtreset@example.com', password: 'wrong-password' },
+      '203.0.113.71'
+    );
+    const wrongB = await login(
+      { email: 'rtreset@example.com', password: 'wrong-password' },
+      '203.0.113.72'
+    );
+    assert.equal(wrongA.status, 401);
+    assert.equal(wrongB.status, 401);
+
+    const unknown = await login(
+      { email: 'does-not-exist@example.com', password: 'wrong-password' },
+      '203.0.113.73'
+    );
+    assert.equal(unknown.status, wrongA.status);
+    assert.deepEqual(unknown.body, wrongA.body);
+  });
+});
+
+describe('RT-20261222-01 integration: short lockout recovery', () => {
+  let tempDir;
+  let server;
+  let baseUrl;
+
+  before(async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cat-rt01-recovery-'));
+    const catsFile = path.join(tempDir, 'cats.json');
+    const usersFile = path.join(tempDir, 'users.json');
+    fs.writeFileSync(catsFile, '[]');
+
+    const limiters = {
+      register: createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10 }),
+      loginIp: createRateLimiter({ windowMs: 15 * 60 * 1000, max: 100 }),
+      loginAccount: createRateLimiter({
+        windowMs: 60 * 1000,
+        max: 100,
+        message: '登录失败次数过多，请稍后再试',
+        keyGenerator: accountRateLimitKey,
+        backoff: { threshold: 2, baseMs: 60, maxMs: 120 }
+      }),
+      stats: createRateLimiter({ windowMs: 60 * 1000, max: 120 }),
+      upload: createRateLimiter({ windowMs: 60 * 60 * 1000, max: 30 })
+    };
+
+    const app = createApp({
+      dataFile: catsFile,
+      usersFile,
+      staticDir: tempDir,
+      uploadDir: path.join(tempDir, 'uploads'),
+      seedData: [],
+      limiters
+    });
+    server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  after(async () => {
+    if (server) {
+      await new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    }
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('locks after threshold, recovers after delay, and clears failures on success', async () => {
+    const registered = await requestJson(baseUrl, '/api/auth/register', {
+      method: 'POST',
+      body: {
+        username: 'recoveruser',
+        displayName: 'recover',
+        email: 'recover@example.com',
+        password: 'password123'
+      }
+    });
+    assert.equal(registered.status, 201);
+
+    const login = (password) => requestJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: { email: 'recover@example.com', password }
+    });
+
+    assert.equal((await login('bad-1')).status, 401);
+    assert.equal((await login('bad-2')).status, 401);
+    const locked = await login('bad-3');
+    assert.equal(locked.status, 429);
+    assert.ok(Number(locked.headers['retry-after']) >= 1);
+
+    await new Promise((resolve) => setTimeout(resolve, 90));
+
+    const recovered = await login('password123');
+    assert.equal(recovered.status, 200);
+
+    const afterReset = await login('bad-after-reset');
+    assert.equal(afterReset.status, 401);
+  });
+});

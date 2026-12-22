@@ -110,7 +110,7 @@ sudo certbot --nginx -d your-domain.com
 
 1. **必须设置强 `ADMIN_PASSWORD`** — 未设置时服务拒绝创建管理员账号
 2. **启用 HTTPS** — 使用 Let's Encrypt + Certbot；容器只在 HTTPS 下下发 HSTS
-3. **反向代理后设置 `TRUST_PROXY=1`** — 否则限流取不到真实客户端 IP
+3. **反向代理后设置 `TRUST_PROXY=1`** — 否则限流取不到真实客户端 IP；代理必须用真实客户端地址覆盖 `X-Forwarded-For`（如 `proxy_set_header X-Forwarded-For $remote_addr;`），应用端口仅绑定 `127.0.0.1` 或由防火墙禁止绕过代理直连，否则可伪造 XFF 绕过限流
 4. **令牌默认 7 天过期**（`TOKEN_TTL_MS`），改密/重置密码/登出会立即撤销
 5. **单实例部署** — 限流为进程内实现；JSON 数据写入已加文件锁（跨进程串行）并原子落盘，多副本仍建议改用 Redis/SQLite 等共享存储与共享限流
 6. **不要提交 `.env`** — 已在 `.gitignore` 中排除
