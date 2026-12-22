@@ -128,16 +128,29 @@ class UserService {
     return { token, user: this.sanitizeUser(newUser) };
   }
 
-  login({ email, username, password }) {
-    const users = this.readUsers();
-    const credential = (email || username || '').toLowerCase().trim();
+  /**
+   * 按登录的既有匹配顺序（先邮箱、后用户名）解析规范账号。
+   * 供登录路由提前解析账号限流 key，以及 login 复用同一匹配规则。
+   */
+  resolveLoginAccount({ email, username } = {}) {
+    const candidate = email || username || '';
+    const credential = typeof candidate === 'string' ? candidate.trim().toLowerCase() : '';
     if (!credential) {
-      throw new HttpError(400, '请输入邮箱或用户名');
+      return { user: null, credential: '' };
     }
+    const users = this.readUsers();
     // 按邮箱查找，未找到则按用户名查找
     let user = users.find(u => u.email.toLowerCase() === credential);
     if (!user) {
       user = users.find(u => u.username.toLowerCase() === credential);
+    }
+    return { user: user || null, credential };
+  }
+
+  login({ email, username, password }) {
+    const { user, credential } = this.resolveLoginAccount({ email, username });
+    if (!credential) {
+      throw new HttpError(400, '请输入邮箱或用户名');
     }
     if (!user) {
       throw new HttpError(401, '邮箱/用户名或密码不正确');

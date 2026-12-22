@@ -1,15 +1,28 @@
 const crypto = require('node:crypto');
 
 /**
- * 登录账号维度限流 key：规范化账号后做不可逆摘要，避免限流表中出现明文邮箱/用户名。
- * 不包含 req.ip，保证同一账号在跨 Cloudflare 边缘/跨 IP 时落在同一桶内。
+ * 登录账号维度限流 key：
+ * - 已存在账号：使用 user.id 的不可逆摘要（acct:user: 前缀），同一账号无论用邮箱还是用户名登录都命中同一桶；
+ * - 未知账号：使用规范化凭据的不可逆摘要（acct:unknown: 前缀），与已存在账号 key 空间隔离。
+ * key 中不包含明文邮箱/用户名，也不包含 req.ip，保证同一账号在跨 Cloudflare 边缘/跨 IP 时落在同一桶内。
  */
+function accountKeyFor({ userId, credential } = {}) {
+  if (typeof userId === 'string' && userId) {
+    const digest = crypto.createHash('sha256').update(`login-account:user:v1:${userId}`).digest('hex');
+    return `acct:user:${digest}`;
+  }
+  const normalized = typeof credential === 'string' ? credential.trim().toLowerCase() : '';
+  const digest = crypto.createHash('sha256').update(`login-account:unknown:v1:${normalized}`).digest('hex');
+  return `acct:unknown:${digest}`;
+}
+
 function accountRateLimitKey(req) {
-  const body = req.body || {};
+  if (req && typeof req.loginAccountKey === 'string' && req.loginAccountKey) {
+    return req.loginAccountKey;
+  }
+  const body = (req && req.body) || {};
   const candidate = body.email || body.username || '';
-  const credential = typeof candidate === 'string' ? candidate.trim().toLowerCase() : '';
-  const digest = crypto.createHash('sha256').update(`login-account:v1:${credential}`).digest('hex');
-  return `acct:${digest}`;
+  return accountKeyFor({ credential: candidate });
 }
 
 /**
@@ -155,4 +168,4 @@ function createRateLimiter({
   return rateLimiter;
 }
 
-module.exports = { createRateLimiter, accountRateLimitKey };
+module.exports = { createRateLimiter, accountRateLimitKey, accountKeyFor };

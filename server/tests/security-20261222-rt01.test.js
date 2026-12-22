@@ -8,7 +8,7 @@ const path = require('node:path');
 process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'test-admin-password';
 
 const { createApp, resolveTrustProxySetting } = require('../server');
-const { createRateLimiter, accountRateLimitKey } = require('../middleware/rateLimit');
+const { createRateLimiter, accountRateLimitKey, accountKeyFor } = require('../middleware/rateLimit');
 
 function requestJson(baseUrl, pathname, options = {}) {
   return new Promise((resolve, reject) => {
@@ -69,9 +69,29 @@ describe('RT-20261222-01 unit: account key & trust proxy parsing', () => {
     });
 
     assert.equal(keyByEmail, keyByUsername);
-    assert.match(keyByEmail, /^acct:[a-f0-9]{64}$/);
+    assert.match(keyByEmail, /^acct:unknown:[a-f0-9]{64}$/);
     assert.equal(keyByEmail.includes('victim'), false);
     assert.equal(keyByEmail.includes('example'), false);
+  });
+
+  it('keeps existing-account and unknown-account key namespaces separate', () => {
+    const userKey = accountKeyFor({ userId: 'user_abc123' });
+    const unknownKey = accountKeyFor({ credential: 'user_abc123' });
+
+    assert.match(userKey, /^acct:user:[a-f0-9]{64}$/);
+    assert.match(unknownKey, /^acct:unknown:[a-f0-9]{64}$/);
+    assert.notEqual(userKey, unknownKey);
+    assert.equal(userKey.includes('user_abc123'), false);
+    assert.equal(unknownKey.includes('user_abc123'), false);
+  });
+
+  it('prefers the canonical resolved account key attached to the request', () => {
+    const canonicalKey = accountKeyFor({ userId: 'user_abc123' });
+    const key = accountRateLimitKey({
+      loginAccountKey: canonicalKey,
+      body: { email: 'someone@example.com' }
+    });
+    assert.equal(key, canonicalKey);
   });
 
   it('parses TRUST_PROXY safely (no numeric-string fallback surprises)', () => {
@@ -310,6 +330,98 @@ describe('RT-20261222-01 integration: real IP + account lockout', () => {
     );
     assert.equal(unknown.status, wrongA.status);
     assert.deepEqual(unknown.body, wrongA.body);
+  });
+
+  it('shares one canonical account bucket when switching between email and username', async () => {
+    await registerAccount('rr3emailbucket', '198.51.100.31');
+    for (let i = 0; i < 5; i += 1) {
+      const res = await login(
+        { email: 'rr3emailbucket@example.com', password: 'wrong-password' },
+        `203.0.113.${100 + i}`
+      );
+      assert.equal(res.status, 401);
+    }
+    const blockedByUsername = await login(
+      { username: 'rr3emailbucket', password: 'wrong-password' },
+      '203.0.113.110'
+    );
+    assert.equal(blockedByUsername.status, 429);
+    assert.ok(Number(blockedByUsername.headers['retry-after']) >= 1);
+
+    // 反向：username 触发锁定后，改用 email 同样立即 429
+    await registerAccount('rr3usernamebucket', '198.51.100.32');
+    for (let i = 0; i < 5; i += 1) {
+      const res = await login(
+        { username: 'rr3usernamebucket', password: 'wrong-password' },
+        `203.0.113.${120 + i}`
+      );
+      assert.equal(res.status, 401);
+    }
+    const blockedByEmail = await login(
+      { email: 'rr3usernamebucket@example.com', password: 'wrong-password' },
+      '203.0.113.130'
+    );
+    assert.equal(blockedByEmail.status, 429);
+    assert.ok(Number(blockedByEmail.headers['retry-after']) >= 1);
+  });
+
+  it('clears the shared failure count across identifiers after a successful login', async () => {
+    await registerAccount('rr3resetcross', '198.51.100.33');
+    for (let i = 0; i < 4; i += 1) {
+      const res = await login(
+        { email: 'rr3resetcross@example.com', password: 'wrong-password' },
+        `203.0.113.${140 + i}`
+      );
+      assert.equal(res.status, 401);
+    }
+    const success = await login(
+      { username: 'rr3resetcross', password: 'password123' },
+      '203.0.113.150'
+    );
+    assert.equal(success.status, 200);
+
+    for (let i = 0; i < 4; i += 1) {
+      const res = await login(
+        { username: 'rr3resetcross', password: 'wrong-password' },
+        `203.0.113.${151 + i}`
+      );
+      assert.equal(res.status, 401);
+    }
+    // 第 5 次失败（改用 email）仍是 401 并触发锁定；第 6 次换回 username 应立即 429
+    const fifth = await login(
+      { email: 'rr3resetcross@example.com', password: 'wrong-password' },
+      '203.0.113.160'
+    );
+    assert.equal(fifth.status, 401);
+    const locked = await login(
+      { username: 'rr3resetcross', password: 'wrong-password' },
+      '203.0.113.161'
+    );
+    assert.equal(locked.status, 429);
+    assert.ok(Number(locked.headers['retry-after']) >= 1);
+  });
+
+  it('keeps unknown-account buckets isolated from existing accounts', async () => {
+    await registerAccount('rr3knowniso', '198.51.100.34');
+    for (let i = 0; i < 5; i += 1) {
+      const res = await login(
+        { email: 'rr3-missing@example.com', password: 'wrong-password' },
+        `203.0.113.${170 + i}`
+      );
+      assert.equal(res.status, 401);
+    }
+    const unknownLocked = await login(
+      { email: 'rr3-missing@example.com', password: 'wrong-password' },
+      '203.0.113.180'
+    );
+    assert.equal(unknownLocked.status, 429);
+    assert.ok(Number(unknownLocked.headers['retry-after']) >= 1);
+
+    const known = await login(
+      { email: 'rr3knowniso@example.com', password: 'wrong-password' },
+      '203.0.113.181'
+    );
+    assert.equal(known.status, 401);
   });
 });
 

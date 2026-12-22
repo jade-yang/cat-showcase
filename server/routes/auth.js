@@ -1,4 +1,5 @@
 const express = require('express');
+const { accountKeyFor } = require('../middleware/rateLimit');
 
 // 管理页门禁 Cookie：仅管理员登录后下发，只作用于 /admin 页面，不参与 API 认证
 const ADMIN_PAGE_COOKIE = 'admin_page';
@@ -74,9 +75,23 @@ function createAuthRouter(userService, auth, options = {}) {
     }
   });
 
+  // 在账号限流中间件之前解析规范账号，确保固定窗口、recordFailure、reset 共用同一 key；
+  // 锁定检查仍先于密码校验，响应不区分账号是否存在。
+  const resolveLoginAccountKey = (req, res, next) => {
+    const body = req.body || {};
+    const candidate = body.email || body.username || '';
+    const resolved = userService.resolveLoginAccount({ email: candidate });
+    req.loginAccountKey = accountKeyFor({
+      userId: resolved.user ? resolved.user.id : undefined,
+      credential: resolved.credential
+    });
+    next();
+  };
+
   router.post(
     '/login',
     loginIpLimiter || passThrough,
+    loginAccountLimiter ? resolveLoginAccountKey : passThrough,
     loginAccountLimiter || passThrough,
     (req, res) => {
       const { email, username, password } = req.body || {};
