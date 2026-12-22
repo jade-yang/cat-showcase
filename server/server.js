@@ -14,9 +14,10 @@ const { CatService, HttpError } = require('./services/catService');
 const { UserService } = require('./services/userService');
 const { CommentService } = require('./services/commentService');
 const { createAuthMiddleware } = require('./middleware/auth');
-const { createRateLimiter } = require('./middleware/rateLimit');
+const { createRateLimiter, accountRateLimitKey } = require('./middleware/rateLimit');
 const { securityHeaders } = require('./middleware/securityHeaders');
 const { paginateList } = require('./utils/pagination');
+const { toPublicCats } = require('./utils/catSerializer');
 
 const projectRoot = path.resolve(__dirname, '..');
 const dataDir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
@@ -54,6 +55,19 @@ const BLOCKED_PATH_PATTERNS = [
   /^\/node_modules(\/|$)/,
   /^\/coverage(\/|$)/
 ];
+
+// 解析 TRUST_PROXY：仅在应用确实只接受可信反向代理（OpenResty/Nginx）访问时开启。
+// 生产推荐 TRUST_PROXY=1：只信任最近一跳代理写入的 X-Forwarded-For 最右值，
+// 攻击者伪造的左侧多值 XFF 不会改变 req.ip / 限流桶。
+function resolveTrustProxySetting(rawValue) {
+  if (rawValue === undefined || rawValue === null) return undefined;
+  const raw = String(rawValue).trim();
+  if (!raw) return undefined;
+  if (raw === 'true') return 1;
+  if (raw === 'false') return false;
+  if (/^\d+$/.test(raw)) return Number(raw);
+  return raw;
+}
 
 // 读取指定 Cookie（仅用于 /admin 页面门禁）
 function readCookie(header, name) {
@@ -144,12 +158,10 @@ function createApp(options = {}) {
     loginAccount: createRateLimiter({
       windowMs: 15 * 60 * 1000,
       max: 10,
-      message: '该账号登录失败次数过多，请 15 分钟后再试',
-      keyGenerator: (req) => {
-        const body = req.body || {};
-        const credential = String(body.email || body.username || '').trim().toLowerCase();
-        return `${req.ip || 'unknown'}:${credential}`;
-      }
+      message: '登录失败次数过多，请稍后再试',
+      keyGenerator: accountRateLimitKey,
+      // 连续失败 5 次后指数退避：30s → 60s → 120s … 上限 15 分钟；成功登录清零
+      backoff: { threshold: 5, baseMs: 30 * 1000, maxMs: 15 * 60 * 1000 }
     }),
     stats: createRateLimiter({ windowMs: 60 * 1000, max: 120, message: '操作过于频繁，请稍后再试' }),
     upload: createRateLimiter({
@@ -157,13 +169,22 @@ function createApp(options = {}) {
       max: 30,
       message: '上传过于频繁，请稍后再试',
       keyGenerator: (req) => (req.user && req.user.id) || req.ip || 'unknown'
+    }),
+    comments: createRateLimiter({
+      windowMs: 60 * 1000,
+      max: 10,
+      message: '评论过于频繁，请稍后再试',
+      keyGenerator: (req) => (req.user && req.user.id) || req.ip || 'unknown'
     })
   };
 
-  // 部署在 Nginx 等反向代理之后时设置 TRUST_PROXY=1，限流才能取到真实客户端 IP
-  if (process.env.TRUST_PROXY) {
-    const value = process.env.TRUST_PROXY;
-    app.set('trust proxy', value === 'true' ? 1 : Number(value) || value);
+  // 部署在可信反向代理（OpenResty/Nginx）之后时设置 TRUST_PROXY=1，
+  // 且代理必须用真实客户端地址覆盖 X-Forwarded-For；应用端口不应绕过代理直接暴露。
+  const trustProxy = options.trustProxy !== undefined
+    ? options.trustProxy
+    : resolveTrustProxySetting(process.env.TRUST_PROXY);
+  if (trustProxy !== undefined) {
+    app.set('trust proxy', trustProxy);
   }
 
   app.locals.catService = catService;
@@ -200,7 +221,7 @@ function createApp(options = {}) {
   app.use('/api/cats', createCatsRouter(catService, auth, { statsLimiter: limiters.stats }));
   app.use('/api/upload', createUploadRouter(uploadDir, auth, { uploadLimiter: limiters.upload }));
   app.use('/api/admin', createAdminRouter(catService, commentService, userService, auth));
-  app.use('/api', createCommentsRouter(commentService, auth, { catService }));
+  app.use('/api', createCommentsRouter(commentService, auth, { catService, commentLimiter: limiters.comments }));
   app.use('/uploads', express.static(uploadDir, {
     fallthrough: false,
     dotfiles: 'deny',
@@ -255,7 +276,7 @@ function createApp(options = {}) {
   app.get('/api/users/me/cats', auth.required, (req, res) => {
     const cats = catService.list().filter(c => c.uploaderId === req.user.id);
     const page = paginateList(cats, req.query);
-    res.json({ success: true, data: page.items, pagination: page.pagination });
+    res.json({ success: true, data: toPublicCats(page.items, req.user), pagination: page.pagination });
   });
 
   // 首页仅对根路径提供；未知路径交给统一 404，避免把任意路径都回成首页
@@ -298,4 +319,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp };
+module.exports = { createApp, resolveTrustProxySetting };

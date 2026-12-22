@@ -712,7 +712,7 @@ function normalizeClientCat(cat) {
         growthEmoji: cat.growthEmoji || getGrowthEmoji(lvl),
         growthProgress: progressVal,
         uploadedByUser: !!cat.uploadedByUser,
-        uploaderId: cat.uploaderId || null,
+        isOwner: typeof cat.isOwner === 'boolean' ? cat.isOwner : null,
         createdAt: cat.createdAt || null,
         updatedAt: cat.updatedAt || null
     };
@@ -2913,6 +2913,23 @@ function getAdminCats() {
 
 // ===== 我的上传 =====
 
+var catsAuthRefreshSeq = 0;
+
+function refreshCatsForAuthState() {
+    if (!backendDataLoaded || !window.CatApi) return;
+    var requestId = ++catsAuthRefreshSeq;
+    window.CatApi.getCats().then(function (apiCats) {
+        if (requestId !== catsAuthRefreshSeq) return;
+        catsData = apiCats.map(normalizeClientCat);
+        syncGlobalState();
+        renderCats();
+        renderMyUploads();
+        updateFooterStats();
+    }).catch(function (error) {
+        console.warn('刷新猫咪归属状态失败：', error);
+    });
+}
+
 function renderMyUploads() {
     var grid = document.getElementById('myUploadsGrid');
     var emptyEl = document.getElementById('myUploadsEmpty');
@@ -2928,9 +2945,8 @@ function renderMyUploads() {
     }
 
     loginHint.style.display = 'none';
-    var currentUser = window.Auth.getCurrentUser();
     var myCats = catsData.filter(function (c) {
-        return c.uploaderId === currentUser.id;
+        return backendDataLoaded ? c.isOwner === true : Boolean(c.uploadedByUser);
     });
 
     if (myCats.length === 0) {
@@ -3124,7 +3140,7 @@ function openEditModal(catId) {
         }
         var currentUser = window.Auth.getCurrentUser();
         var cat = catsData.find(function (c) { return c.id === catId; });
-        if (cat && cat.uploadedByUser && cat.uploaderId && cat.uploaderId !== currentUser.id && currentUser.role !== 'admin') {
+        if (cat && cat.uploadedByUser && cat.isOwner === false && currentUser.role !== 'admin') {
             showToast('只能编辑自己上传的猫咪', 'error');
             return;
         }
@@ -3167,7 +3183,7 @@ async function deleteCat(catId) {
             return;
         }
         var currentUser = window.Auth.getCurrentUser();
-        if (cat.uploadedByUser && cat.uploaderId && cat.uploaderId !== currentUser.id && currentUser.role !== 'admin') {
+        if (cat.uploadedByUser && cat.isOwner === false && currentUser.role !== 'admin') {
             showToast('只能删除自己上传的猫咪', 'error');
             return;
         }
@@ -4219,6 +4235,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (window.Auth && window.Auth.updateAdminVisibility) {
             window.Auth.updateAdminVisibility();
         }
+        refreshCatsForAuthState();
     });
 
     // 启动随机事件系统

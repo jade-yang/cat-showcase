@@ -29,9 +29,10 @@ function securityHeaders() {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
-    // 仅在 HTTPS（或显式开启）时下发 HSTS，避免本地 HTTP 开发被浏览器强制升级
-    if (req.secure || process.env.ENABLE_HSTS === '1') {
-      res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+    // 仅在 HTTPS 请求（req.secure，需正确配置 TRUST_PROXY 且反代传递 X-Forwarded-Proto=https）时下发 HSTS；
+    // 宿主机 OpenResty 的两处重复 HSTS add_header 计划在部署阶段移除，应用侧负责输出单条 1 年 HSTS。
+    if (req.secure) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
     next();
   };

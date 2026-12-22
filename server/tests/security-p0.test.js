@@ -222,7 +222,8 @@ describe('P0 security regressions', () => {
     });
     assert.equal(userCat.response.status, 201);
     assert.equal(userCat.body.data.uploadedByUser, true);
-    assert.equal(userCat.body.data.uploaderId, user1.user.id);
+    assert.equal(userCat.body.data.uploaderId, undefined);
+    assert.equal(userCat.body.data.isOwner, true);
     assert.equal(userCat.body.data.uploaderName, 'User One');
 
     const forbiddenEdit = await request(`/api/cats/${systemCat.body.data.id}`, {

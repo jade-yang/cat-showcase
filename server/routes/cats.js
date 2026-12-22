@@ -1,5 +1,6 @@
 const express = require('express');
 const { applyGrowth } = require('../utils/growth');
+const { toPublicCat, toPublicCats } = require('../utils/catSerializer');
 
 /**
  * 默认拒绝的归属校验：
@@ -19,13 +20,13 @@ function createCatsRouter(catService, auth, options = {}) {
   const statsLimiter = options.statsLimiter;
   const statsGuards = statsLimiter ? [auth.required, statsLimiter] : [auth.required];
 
-  router.get('/', (req, res) => {
+  router.get('/', auth.optional, (req, res) => {
     const page = catService.listPage(req.query);
-    res.json({ success: true, data: page.items, pagination: page.pagination });
+    res.json({ success: true, data: toPublicCats(page.items, req.user), pagination: page.pagination });
   });
 
-  router.get('/:id', (req, res) => {
-    res.json({ success: true, data: catService.getById(req.params.id) });
+  router.get('/:id', auth.optional, (req, res) => {
+    res.json({ success: true, data: toPublicCat(catService.getById(req.params.id), req.user) });
   });
 
   // POST - create cat (requires login)
@@ -37,7 +38,7 @@ function createCatsRouter(catService, auth, options = {}) {
       uploaderName: req.user.displayName
     };
     const cat = catService.create(payload);
-    res.status(201).json({ success: true, data: cat });
+    res.status(201).json({ success: true, data: toPublicCat(cat, req.user) });
   });
 
   // PUT - update cat (uploader or admin only, deny by default)
@@ -48,7 +49,7 @@ function createCatsRouter(catService, auth, options = {}) {
       return;
     }
     const cat = catService.update(req.params.id, req.body);
-    res.json({ success: true, data: cat });
+    res.json({ success: true, data: toPublicCat(cat, req.user) });
   });
 
   // DELETE - delete cat (uploader or admin only, deny by default)
@@ -65,13 +66,13 @@ function createCatsRouter(catService, auth, options = {}) {
   // 互动数据（点赞/收藏/浏览/分享）只接受登录用户写入，并受频次限制
   router.patch('/:id/stats', ...statsGuards, (req, res) => {
     const cat = catService.patchStats(req.params.id, req.body);
-    res.json({ success: true, data: cat });
+    res.json({ success: true, data: toPublicCat(cat, req.user) });
   });
 
   // PATCH /:id/share - increment shares and update growth
   router.patch('/:id/share', ...statsGuards, (req, res) => {
     const cat = catService.patchStats(req.params.id, { shares: 1 });
-    res.json({ success: true, data: cat });
+    res.json({ success: true, data: toPublicCat(cat, req.user) });
   });
 
   return router;
