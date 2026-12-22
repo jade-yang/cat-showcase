@@ -169,6 +169,12 @@ function createApp(options = {}) {
       max: 30,
       message: '上传过于频繁，请稍后再试',
       keyGenerator: (req) => (req.user && req.user.id) || req.ip || 'unknown'
+    }),
+    comments: createRateLimiter({
+      windowMs: 60 * 1000,
+      max: 10,
+      message: '评论过于频繁，请稍后再试',
+      keyGenerator: (req) => (req.user && req.user.id) || req.ip || 'unknown'
     })
   };
 
@@ -215,7 +221,7 @@ function createApp(options = {}) {
   app.use('/api/cats', createCatsRouter(catService, auth, { statsLimiter: limiters.stats }));
   app.use('/api/upload', createUploadRouter(uploadDir, auth, { uploadLimiter: limiters.upload }));
   app.use('/api/admin', createAdminRouter(catService, commentService, userService, auth));
-  app.use('/api', createCommentsRouter(commentService, auth, { catService }));
+  app.use('/api', createCommentsRouter(commentService, auth, { catService, commentLimiter: limiters.comments }));
   app.use('/uploads', express.static(uploadDir, {
     fallthrough: false,
     dotfiles: 'deny',

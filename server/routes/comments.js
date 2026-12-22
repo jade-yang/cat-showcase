@@ -3,6 +3,8 @@ const express = require('express');
 function createCommentsRouter(commentService, auth, options = {}) {
   const router = express.Router();
   const catService = options.catService;
+  const commentLimiter = options.commentLimiter;
+  const commentGuards = commentLimiter ? [auth.required, commentLimiter] : [auth.required];
 
   // GET /api/cats/:catId/comments
   router.get('/cats/:catId/comments', (req, res) => {
@@ -11,7 +13,7 @@ function createCommentsRouter(commentService, auth, options = {}) {
   });
 
   // POST /api/cats/:catId/comments
-  router.post('/cats/:catId/comments', auth.required, (req, res) => {
+  router.post('/cats/:catId/comments', ...commentGuards, (req, res) => {
     const { content } = req.body || {};
 
     if (typeof content !== 'string' || !content.trim()) {
