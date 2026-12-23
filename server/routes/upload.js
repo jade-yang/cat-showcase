@@ -97,7 +97,9 @@ function createUploadRouter(uploadDir, auth, options = {}) {
     limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 10 },
     fileFilter: (req, file, cb) => {
       if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
-        cb(new Error('仅支持 jpg、jpeg、png、webp 图片'));
+        const error = new Error('仅支持 jpg、jpeg、png、webp 图片');
+        error.userMessage = error.message;
+        cb(error);
         return;
       }
       cb(null, true);
@@ -113,8 +115,11 @@ function createUploadRouter(uploadDir, auth, options = {}) {
       if (error) {
         error.status = 400;
         if (error.code === 'LIMIT_FILE_SIZE') {
-          error.message = `图片不能超过 ${MAX_FILE_SIZE / 1024 / 1024}MB`;
-          error.userMessage = error.message;
+          error.userMessage = `图片不能超过 ${MAX_FILE_SIZE / 1024 / 1024}MB`;
+        } else if (error.code === 'LIMIT_FILE_COUNT' || error.code === 'LIMIT_UNEXPECTED_FILE') {
+          error.userMessage = '一次只能上传一张图片';
+        } else if (typeof error.code === 'string' && error.code.startsWith('LIMIT_')) {
+          error.userMessage = '上传内容超出限制';
         }
         next(error);
         return;
@@ -127,6 +132,11 @@ function createUploadRouter(uploadDir, auth, options = {}) {
       const detected = detectImageType(req.file.buffer);
       if (!detected) {
         res.status(400).json({ success: false, message: '文件内容不是有效的 jpg/png/webp 图片' });
+        return;
+      }
+      // 声明的 MIME 必须与文件头识别的真实格式一致，拒绝伪造 Content-Type
+      if (detected.mime !== req.file.mimetype) {
+        res.status(400).json({ success: false, message: '文件内容与声明的图片类型不一致' });
         return;
       }
 
