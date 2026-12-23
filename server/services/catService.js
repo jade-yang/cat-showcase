@@ -243,7 +243,10 @@ class CatService {
   }
 
   validatePayload(payload, { partial }) {
-    const source = payload && typeof payload === 'object' ? payload : {};
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new HttpError(400, '请求参数不正确');
+    }
+    const source = payload;
     const data = {};
 
     EDITABLE_FIELDS.forEach((field) => {
