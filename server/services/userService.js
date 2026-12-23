@@ -75,10 +75,17 @@ class UserService {
   }
 
   verifyPassword(password, stored) {
+    if (typeof password !== 'string' || typeof stored !== 'string') return false;
     const [salt, hash] = stored.split(':');
     if (!salt || !hash) return false;
-    const verify = crypto.pbkdf2Sync(password, salt, ITERATIONS, KEY_LEN, DIGEST).toString('hex');
-    return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(verify, 'hex'));
+    try {
+      const expected = Buffer.from(hash, 'hex');
+      const actual = crypto.pbkdf2Sync(password, salt, ITERATIONS, KEY_LEN, DIGEST);
+      if (expected.length !== actual.length) return false;
+      return crypto.timingSafeEqual(expected, actual);
+    } catch (error) {
+      return false;
+    }
   }
 
   generateToken() {
