@@ -30,8 +30,10 @@ function accountRateLimitKey(req) {
  * 适用于单实例部署；多实例部署需改用 Redis 等共享存储。
  *
  * 可选 backoff 配置用于登录失败退避/锁定：
- * - recordFailure(req) 记录一次凭据失败；连续失败达到 threshold 后按指数退避锁定，
- *   每次再次失败锁定时间翻倍，最长不超过 maxMs；
+ * - recordFailure(req) 记录一次凭据失败；按 (账号, 来源 IP) 维度计数并在达到 threshold 后
+ *   指数退避锁定（30s → 60s → …，最长 maxMs），单个 IP 只能锁定自己与账号的组合，不影响其他 IP；
+ * - 当同一账号的失败来自多个不同 IP（≥2 个来源 IP）且总失败次数达到 threshold 时，
+ *   触发账号维度全局锁定，阻止 IP 轮换爆破；
  * - 失败计数在 windowMs 内未再失败会自动过期，reset(req)/resetKey 会清零计数与锁定；
  * - 锁定期间直接返回 429 + Retry-After。
  */
@@ -67,6 +69,32 @@ function createRateLimiter({
   const buckets = new Map();
   const failureBuckets = new Map();
   const resolveKey = (req) => (keyGenerator ? keyGenerator(req) : (req.ip || 'unknown'));
+  const resolveIp = (req) => {
+    if (backoff && typeof backoff.ipResolver === 'function') {
+      return String(backoff.ipResolver(req) || 'unknown');
+    }
+    if (req && typeof req.ip === 'string' && req.ip) return req.ip;
+    if (req && req.socket && typeof req.socket.remoteAddress === 'string') {
+      return req.socket.remoteAddress;
+    }
+    return 'unknown';
+  };
+  const MIN_GLOBAL_SOURCE_IPS = 2;
+
+  function pruneExpiredIps(account, current) {
+    for (const [ip, entry] of account.ips) {
+      if (current >= entry.expiresAt && entry.lockUntil <= current) {
+        account.ips.delete(ip);
+      }
+    }
+  }
+
+  function hasActivePairLock(account, current) {
+    for (const entry of account.ips.values()) {
+      if (entry.lockUntil > current) return true;
+    }
+    return false;
+  }
 
   function sendTooMany(res, retryAfterMs) {
     const retryAfter = Math.max(1, Math.ceil(retryAfterMs / 1000));
@@ -80,9 +108,16 @@ function createRateLimiter({
 
     if (backoffConfig) {
       const failure = failureBuckets.get(key);
-      if (failure && failure.lockUntil > current) {
-        sendTooMany(res, failure.lockUntil - current);
-        return;
+      if (failure) {
+        if (failure.globalLockUntil > current) {
+          sendTooMany(res, failure.globalLockUntil - current);
+          return;
+        }
+        const pair = failure.ips.get(resolveIp(req));
+        if (pair && pair.lockUntil > current) {
+          sendTooMany(res, pair.lockUntil - current);
+          return;
+        }
       }
     }
 
@@ -114,21 +149,42 @@ function createRateLimiter({
     if (!backoffConfig) return;
     const current = now();
     const key = resolveKey(req);
+    const ip = resolveIp(req);
     let failure = failureBuckets.get(key);
-    if (!failure || (current >= failure.expiresAt && failure.lockUntil <= current)) {
-      failure = { count: 0, expiresAt: current + windowMs, lockUntil: 0 };
+    if (
+      !failure ||
+      (current >= failure.expiresAt && failure.globalLockUntil <= current && !hasActivePairLock(failure, current))
+    ) {
+      failure = { total: 0, expiresAt: current + windowMs, globalLockUntil: 0, ips: new Map() };
     }
-    failure.count += 1;
+    pruneExpiredIps(failure, current);
+    failure.total += 1;
     failure.expiresAt = current + windowMs;
-    if (failure.count >= backoffConfig.threshold) {
-      const exponent = failure.count - backoffConfig.threshold;
-      const delay = Math.min(backoffConfig.baseMs * (2 ** exponent), backoffConfig.maxMs);
-      failure.lockUntil = current + delay;
+
+    let pair = failure.ips.get(ip);
+    if (!pair || (current >= pair.expiresAt && pair.lockUntil <= current)) {
+      pair = { count: 0, expiresAt: current + windowMs, lockUntil: 0 };
+      failure.ips.set(ip, pair);
     }
+    pair.count += 1;
+    pair.expiresAt = current + windowMs;
+    if (pair.count >= backoffConfig.threshold) {
+      const exponent = pair.count - backoffConfig.threshold;
+      pair.lockUntil = current + Math.min(backoffConfig.baseMs * (2 ** exponent), backoffConfig.maxMs);
+    }
+
+    // 只有失败来自多个不同来源 IP 时才升级为账号维度全局锁定，避免单 IP 恶意锁号
+    if (failure.total >= backoffConfig.threshold && failure.ips.size >= MIN_GLOBAL_SOURCE_IPS) {
+      const exponent = failure.total - backoffConfig.threshold;
+      failure.globalLockUntil = current + Math.min(backoffConfig.baseMs * (2 ** exponent), backoffConfig.maxMs);
+    }
+
     failureBuckets.set(key, failure);
     if (failureBuckets.size > 1000) {
       for (const [failureKey, value] of failureBuckets) {
-        if (current >= value.expiresAt && value.lockUntil <= current) failureBuckets.delete(failureKey);
+        if (current >= value.expiresAt && value.globalLockUntil <= current && !hasActivePairLock(value, current)) {
+          failureBuckets.delete(failureKey);
+        }
       }
     }
   };
@@ -140,17 +196,25 @@ function createRateLimiter({
     if (!failure) {
       return { locked: false, failures: 0, retryAfter: 0 };
     }
-    if (failure.lockUntil > current) {
+    if (failure.globalLockUntil > current) {
       return {
         locked: true,
-        failures: failure.count,
-        retryAfter: Math.ceil((failure.lockUntil - current) / 1000)
+        failures: failure.total,
+        retryAfter: Math.ceil((failure.globalLockUntil - current) / 1000)
+      };
+    }
+    const pair = failure.ips.get(resolveIp(req));
+    if (pair && pair.lockUntil > current) {
+      return {
+        locked: true,
+        failures: pair.count,
+        retryAfter: Math.ceil((pair.lockUntil - current) / 1000)
       };
     }
     if (current >= failure.expiresAt) {
       return { locked: false, failures: 0, retryAfter: 0 };
     }
-    return { locked: false, failures: failure.count, retryAfter: 0 };
+    return { locked: false, failures: pair ? pair.count : 0, retryAfter: 0 };
   };
 
   // 登录成功等场景可主动清零，避免正常用户被之前的失败计数误伤

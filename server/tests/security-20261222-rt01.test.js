@@ -244,8 +244,9 @@ describe('RT-20261222-01 integration: real IP + account lockout', () => {
     assert.ok(Number(last.headers['retry-after']) >= 1);
   });
 
-  it('forged multi-value X-Forwarded-For cannot bypass account lockout or IP bucket isolation', async () => {
+  it('forged multi-value X-Forwarded-For cannot bypass per-IP lock or multi-IP global lock', async () => {
     await registerAccount('xffvictim');
+    // 右侧真实 IP 均为 203.0.113.40，仅左侧伪造值变化：只锁定 (账号, 真实 IP)，不触发全局锁定
     for (let i = 0; i < 5; i += 1) {
       const res = await login(
         { email: 'xffvictim@example.com', password: 'wrong-password' },
@@ -253,10 +254,23 @@ describe('RT-20261222-01 integration: real IP + account lockout', () => {
       );
       assert.equal(res.status, 401);
     }
-    // 换掉右侧真实 IP 并继续塞伪造左侧值，账号维度仍应锁定
+    const pairLocked = await login(
+      { email: 'xffvictim@example.com', password: 'password123' },
+      '192.0.2.200, 203.0.113.40'
+    );
+    assert.equal(pairLocked.status, 429);
+    assert.ok(Number(pairLocked.headers['retry-after']) >= 1);
+
+    // 换掉右侧真实 IP：该 IP 未被单 IP 锁定，仍可尝试；此第 6 次失败来自第 2 个真实 IP，触发全局锁定
+    const otherIpAttempt = await login(
+      { email: 'xffvictim@example.com', password: 'wrong-password' },
+      '192.0.2.201, 203.0.113.41'
+    );
+    assert.equal(otherIpAttempt.status, 401);
+    // 全局锁定后，即使换第三个真实 IP 也返回 429
     const blocked = await login(
       { email: 'xffvictim@example.com', password: 'wrong-password' },
-      `192.0.2.200, 203.0.113.41`
+      `192.0.2.202, 203.0.113.42`
     );
     assert.equal(blocked.status, 429);
     assert.ok(Number(blocked.headers['retry-after']) >= 1);
@@ -268,6 +282,60 @@ describe('RT-20261222-01 integration: real IP + account lockout', () => {
       `203.0.113.40`
     );
     assert.equal(other.status, 401);
+  });
+
+  it('single-IP lockout does not block legitimate login from another IP', async () => {
+    await registerAccount('wbsingleip', '198.51.100.41');
+    for (let i = 0; i < 5; i += 1) {
+      const res = await login(
+        { email: 'wbsingleip@example.com', password: 'wrong-password' },
+        `192.0.2.${i + 1}, 203.0.113.200`
+      );
+      assert.equal(res.status, 401);
+    }
+    // 单 IP 攻击者只能锁住自己与账号的组合（即使密码正确也返回 429）
+    const sameIp = await login(
+      { email: 'wbsingleip@example.com', password: 'password123' },
+      '203.0.113.200'
+    );
+    assert.equal(sameIp.status, 429);
+    assert.ok(Number(sameIp.headers['retry-after']) >= 1);
+
+    // 其他 IP 的合法用户不受影响，正确密码可正常登录
+    const legitimate = await login(
+      { email: 'wbsingleip@example.com', password: 'password123' },
+      '203.0.113.201'
+    );
+    assert.equal(legitimate.status, 200);
+  });
+
+  it('triggers account-wide lock only when failures come from multiple source IPs', async () => {
+    await registerAccount('wbmultiip', '198.51.100.42');
+    for (let i = 0; i < 3; i += 1) {
+      const res = await login(
+        { email: 'wbmultiip@example.com', password: 'wrong-password' },
+        '203.0.113.210'
+      );
+      assert.equal(res.status, 401);
+    }
+    // 第 2 个来源 IP 的首次失败：总数 4 未达阈值，仍为 401
+    const firstOtherIp = await login(
+      { email: 'wbmultiip@example.com', password: 'wrong-password' },
+      '203.0.113.211'
+    );
+    assert.equal(firstOtherIp.status, 401);
+    // 第 2 个来源 IP 的第 2 次失败：总数 5 且 ≥2 个来源 IP，触发全局锁定
+    const secondOtherIp = await login(
+      { email: 'wbmultiip@example.com', password: 'wrong-password' },
+      '203.0.113.211'
+    );
+    assert.equal(secondOtherIp.status, 401);
+    const globallyBlocked = await login(
+      { email: 'wbmultiip@example.com', password: 'password123' },
+      '203.0.113.212'
+    );
+    assert.equal(globallyBlocked.status, 429);
+    assert.ok(Number(globallyBlocked.headers['retry-after']) >= 1);
   });
 
   it('keeps trust-proxy rightmost address for IP bucket: forged left XFF shares one bucket', async () => {
