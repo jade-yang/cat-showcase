@@ -15,7 +15,7 @@ function positiveInteger(value, fallback) {
     return fallback;
   }
   const parsed = Number(candidate);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function paginateList(items, query = {}) {

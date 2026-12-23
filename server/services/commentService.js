@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { withFileLock } = require('../utils/fileLock');
+const { containsHtmlMarkup } = require('../utils/textSanitizer');
 
 class CommentService {
   constructor({ dataFile }) {
@@ -43,6 +44,11 @@ class CommentService {
   }
 
   create({ catId, userId, username, displayName, content }) {
+    if (containsHtmlMarkup(String(content || ''))) {
+      const err = new Error('评论内容包含不允许的 HTML 标记');
+      err.status = 400;
+      throw err;
+    }
     return withFileLock(this.dataFile, () => {
       const comments = this.readComments();
       const now = new Date().toISOString();

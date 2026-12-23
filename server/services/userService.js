@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { withFileLock } = require('../utils/fileLock');
+const { containsHtmlMarkup } = require('../utils/textSanitizer');
 
 const SALT_LEN = 16;
 const KEY_LEN = 64;
@@ -74,10 +75,17 @@ class UserService {
   }
 
   verifyPassword(password, stored) {
+    if (typeof password !== 'string' || typeof stored !== 'string') return false;
     const [salt, hash] = stored.split(':');
     if (!salt || !hash) return false;
-    const verify = crypto.pbkdf2Sync(password, salt, ITERATIONS, KEY_LEN, DIGEST).toString('hex');
-    return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(verify, 'hex'));
+    try {
+      const expected = Buffer.from(hash, 'hex');
+      const actual = crypto.pbkdf2Sync(password, salt, ITERATIONS, KEY_LEN, DIGEST);
+      if (expected.length !== actual.length) return false;
+      return crypto.timingSafeEqual(expected, actual);
+    } catch (error) {
+      return false;
+    }
   }
 
   generateToken() {
@@ -98,11 +106,16 @@ class UserService {
       const emailLower = email.toLowerCase().trim();
       const userLower = username.toLowerCase().trim();
 
-      if (users.some(u => u.email.toLowerCase() === emailLower)) {
-        throw new HttpError(400, '该邮箱已被注册');
+      if (containsHtmlMarkup(String(username)) || containsHtmlMarkup(String(displayName || ''))) {
+        throw new HttpError(400, '输入包含不允许的 HTML 标记');
       }
-      if (users.some(u => u.username.toLowerCase() === userLower)) {
-        throw new HttpError(400, '该用户名已被使用');
+
+      // 邮箱与用户名冲突返回完全一致的文案，避免注册接口泄露具体哪个字段已被占用
+      if (
+        users.some(u => u.email.toLowerCase() === emailLower) ||
+        users.some(u => u.username.toLowerCase() === userLower)
+      ) {
+        throw new HttpError(400, '该账号已存在，请更换后重试');
       }
 
       const now = new Date().toISOString();

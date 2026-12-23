@@ -174,19 +174,34 @@ describe('cats API', () => {
     assert.equal(missing.body.success, false);
   });
 
-  it('increments stats and recalculates growth fields', async () => {
+  it('increments stats per user, is idempotent on repeats, and recalculates growth fields', async () => {
     const patched = await request('/api/cats/cat-001/stats', {
       method: 'PATCH',
-      body: JSON.stringify({ likes: 2, shares: 1, views: 3, gameInteractions: 1 })
+      body: JSON.stringify({ likes: 1, shares: 1, views: 1, gameInteractions: 1 })
     });
 
     assert.equal(patched.response.status, 200);
-    assert.equal(patched.body.data.likes, 5);
+    assert.equal(patched.body.data.likes, 4);
     assert.equal(patched.body.data.shares, 1);
-    assert.equal(patched.body.data.views, 5);
+    assert.equal(patched.body.data.views, 3);
     assert.equal(patched.body.data.gameInteractions, 1);
-    assert.equal(patched.body.data.exp, 5 * 5 + 1 * 10 + 1 * 15 + 5 + 1 * 8);
+    assert.equal(patched.body.data.exp, 4 * 5 + 1 * 10 + 1 * 15 + 3 + 1 * 8);
     assert.equal(patched.body.data.growthLevel, patched.body.data.level);
+    const expAfterFirst = patched.body.data.exp;
+    const levelAfterFirst = patched.body.data.level;
+
+    // 同一用户重复调用幂等：200 成功但不增加计数与 EXP
+    const repeated = await request('/api/cats/cat-001/stats', {
+      method: 'PATCH',
+      body: JSON.stringify({ likes: 1, shares: 1, views: 1, gameInteractions: 1 })
+    });
+    assert.equal(repeated.response.status, 200);
+    assert.equal(repeated.body.data.likes, 4);
+    assert.equal(repeated.body.data.shares, 1);
+    assert.equal(repeated.body.data.views, 3);
+    assert.equal(repeated.body.data.gameInteractions, 1);
+    assert.equal(repeated.body.data.exp, expAfterFirst);
+    assert.equal(repeated.body.data.level, levelAfterFirst);
 
     const invalid = await request('/api/cats/cat-001/stats', {
       method: 'PATCH',

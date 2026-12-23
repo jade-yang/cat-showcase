@@ -1,6 +1,7 @@
 const express = require('express');
 const { checkAdmin } = require('../middleware/checkAdmin');
 const { paginateList } = require('../utils/pagination');
+const { containsHtmlMarkup } = require('../utils/textSanitizer');
 
 function httpError(status, message) {
   const error = new Error(message);
@@ -132,12 +133,19 @@ function createAdminRouter(catService, commentService, userService, auth) {
     const { oldPassword, newPassword, confirmPassword } = req.body || {};
 
     // 校验
-    if (!oldPassword || !newPassword || !confirmPassword) {
+    if (
+      typeof oldPassword !== 'string' || typeof newPassword !== 'string' || typeof confirmPassword !== 'string' ||
+      !oldPassword || !newPassword || !confirmPassword
+    ) {
       res.status(400).json({ success: false, message: '请填写完整密码信息' });
       return;
     }
     if (newPassword.length < 6) {
       res.status(400).json({ success: false, message: '新密码至少 6 位' });
+      return;
+    }
+    if (newPassword.length > 128 || oldPassword.length > 128) {
+      res.status(400).json({ success: false, message: '密码不能超过128位' });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -234,10 +242,22 @@ function createAdminRouter(catService, commentService, userService, auth) {
         throw httpError(403, '不能修改其他管理员账号');
       }
 
-      if (displayName !== undefined) target.displayName = (displayName || '').trim().slice(0, 40);
+      if (displayName !== undefined) {
+        if (typeof displayName !== 'string') {
+          throw httpError(400, '昵称格式不正确');
+        }
+        const trimmedDisplayName = displayName.trim().slice(0, 40);
+        if (containsHtmlMarkup(trimmedDisplayName)) {
+          throw httpError(400, '输入包含不允许的 HTML 标记');
+        }
+        target.displayName = trimmedDisplayName;
+      }
       if (email !== undefined) {
-        const newEmail = (email || '').toLowerCase().trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+        if (typeof email !== 'string') {
+          throw httpError(400, '邮箱格式不正确');
+        }
+        const newEmail = email.toLowerCase().trim();
+        if (!newEmail || newEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
           throw httpError(400, '邮箱格式不正确');
         }
         if (users.some(u => u.email.toLowerCase() === newEmail && u.id !== target.id)) {
@@ -267,12 +287,19 @@ function createAdminRouter(catService, commentService, userService, auth) {
     }
 
     const { newPassword, confirmPassword } = req.body || {};
-    if (!newPassword || !confirmPassword) {
+    if (
+      typeof newPassword !== 'string' || typeof confirmPassword !== 'string' ||
+      !newPassword || !confirmPassword
+    ) {
       res.status(400).json({ success: false, message: '请填写新密码' });
       return;
     }
     if (newPassword.length < 6) {
       res.status(400).json({ success: false, message: '新密码至少 6 位' });
+      return;
+    }
+    if (newPassword.length > 128) {
+      res.status(400).json({ success: false, message: '新密码不能超过128位' });
       return;
     }
     if (newPassword !== confirmPassword) {

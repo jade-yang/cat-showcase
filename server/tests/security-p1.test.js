@@ -323,7 +323,9 @@ describe('P1 security regressions', () => {
       headers: authHeaders,
       body: JSON.stringify({ favorites: -1 })
     });
+    // 未收藏时取消收藏是幂等的：200 成功但不改变计数
     assert.equal(favoriteOff.response.status, 200);
+    assert.equal(favoriteOff.body.data.favorites, 0);
 
     const ok = await request('/api/cats/cat-one/stats', {
       method: 'PATCH',
