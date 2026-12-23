@@ -95,16 +95,16 @@
         var timeStr = formatTime(c.createdAt);
         var canDelete = userId === c.userId || userRole === 'admin';
         return '' +
-          '<div class="comment-item" id="comment-' + c.id + '">' +
+          '<div class="comment-item" id="comment-' + escapeHTML(c.id) + '">' +
             '<div class="comment-avatar">😺</div>' +
             '<div class="comment-body">' +
               '<div class="comment-header">' +
                 '<span class="comment-username">' + escapeHTML(c.displayName || c.username) + '</span>' +
-                '<span class="comment-time">' + timeStr + '</span>' +
+                '<span class="comment-time">' + escapeHTML(timeStr) + '</span>' +
               '</div>' +
               '<div class="comment-content">' + escapeHTML(c.content) + '</div>' +
             '</div>' +
-            (canDelete ? '<button class="comment-delete-btn" data-comment-id="' + c.id + '" title="删除评论">✕</button>' : '') +
+            (canDelete ? '<button class="comment-delete-btn" data-comment-id="' + escapeHTML(c.id) + '" title="删除评论">✕</button>' : '') +
           '</div>';
       }).join('');
 

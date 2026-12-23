@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { withFileLock } = require('../utils/fileLock');
+const { containsHtmlMarkup } = require('../utils/textSanitizer');
 
 const SALT_LEN = 16;
 const KEY_LEN = 64;
@@ -97,6 +98,10 @@ class UserService {
       const users = this.readUsers();
       const emailLower = email.toLowerCase().trim();
       const userLower = username.toLowerCase().trim();
+
+      if (containsHtmlMarkup(String(username)) || containsHtmlMarkup(String(displayName || ''))) {
+        throw new HttpError(400, '输入包含不允许的 HTML 标记');
+      }
 
       // 邮箱与用户名冲突返回完全一致的文案，避免注册接口泄露具体哪个字段已被占用
       if (

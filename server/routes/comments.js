@@ -1,4 +1,5 @@
 const express = require('express');
+const { containsHtmlMarkup } = require('../utils/textSanitizer');
 
 function createCommentsRouter(commentService, auth, options = {}) {
   const router = express.Router();
@@ -22,6 +23,10 @@ function createCommentsRouter(commentService, auth, options = {}) {
     }
     if (content.trim().length > 300) {
       res.status(400).json({ success: false, message: '评论内容不能超过300字' });
+      return;
+    }
+    if (containsHtmlMarkup(content)) {
+      res.status(400).json({ success: false, message: '评论内容包含不允许的 HTML 标记' });
       return;
     }
 

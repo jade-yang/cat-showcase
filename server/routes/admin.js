@@ -1,6 +1,7 @@
 const express = require('express');
 const { checkAdmin } = require('../middleware/checkAdmin');
 const { paginateList } = require('../utils/pagination');
+const { containsHtmlMarkup } = require('../utils/textSanitizer');
 
 function httpError(status, message) {
   const error = new Error(message);
@@ -234,7 +235,16 @@ function createAdminRouter(catService, commentService, userService, auth) {
         throw httpError(403, '不能修改其他管理员账号');
       }
 
-      if (displayName !== undefined) target.displayName = (displayName || '').trim().slice(0, 40);
+      if (displayName !== undefined) {
+        if (typeof displayName !== 'string') {
+          throw httpError(400, '昵称格式不正确');
+        }
+        const trimmedDisplayName = displayName.trim().slice(0, 40);
+        if (containsHtmlMarkup(trimmedDisplayName)) {
+          throw httpError(400, '输入包含不允许的 HTML 标记');
+        }
+        target.displayName = trimmedDisplayName;
+      }
       if (email !== undefined) {
         const newEmail = (email || '').toLowerCase().trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {

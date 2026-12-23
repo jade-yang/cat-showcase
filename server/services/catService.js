@@ -4,6 +4,7 @@ const path = require('node:path');
 const { applyGrowth } = require('../utils/growth');
 const { withFileLock } = require('../utils/fileLock');
 const { paginateList } = require('../utils/pagination');
+const { containsHtmlMarkup } = require('../utils/textSanitizer');
 const { InteractionLedger } = require('./interactionLedger');
 
 const EDITABLE_FIELDS = ['name', 'breed', 'age', 'traits', 'favorite', 'desc', 'img'];
@@ -268,6 +269,11 @@ class CatService {
       if (!Array.isArray(data.traits)) {
         throw new HttpError(400, 'traits 必须是数组');
       }
+      data.traits.forEach((trait) => {
+        if (containsHtmlMarkup(String(trait))) {
+          throw new HttpError(400, '输入包含不允许的 HTML 标记');
+        }
+      });
       data.traits = [...new Set(
         data.traits.map((trait) => String(trait).trim().slice(0, MAX_TRAIT_LENGTH)).filter(Boolean)
       )].slice(0, MAX_TRAITS);
@@ -277,20 +283,34 @@ class CatService {
     }
 
     if (Object.prototype.hasOwnProperty.call(data, 'favorite')) {
-      data.favorite = String(data.favorite || '').trim().slice(0, 80);
+      const favorite = String(data.favorite || '').trim();
+      if (containsHtmlMarkup(favorite)) {
+        throw new HttpError(400, '输入包含不允许的 HTML 标记');
+      }
+      data.favorite = favorite.slice(0, 80);
     }
 
     if (Object.prototype.hasOwnProperty.call(data, 'desc')) {
-      data.desc = String(data.desc || '').trim();
-      if (data.desc.length > 300) {
+      const desc = String(data.desc || '').trim();
+      if (containsHtmlMarkup(desc)) {
+        throw new HttpError(400, '输入包含不允许的 HTML 标记');
+      }
+      if (desc.length > 300) {
         throw new HttpError(400, 'desc 不能超过 300 字');
       }
+      data.desc = desc;
     }
 
     if (Object.prototype.hasOwnProperty.call(data, 'img')) {
-      data.img = String(data.img || '').trim();
-      if (data.img && !isValidImageReference(data.img)) {
+      const rawImg = data.img;
+      if (rawImg === undefined || rawImg === null || rawImg === '') {
+        data.img = '';
+      } else if (typeof rawImg !== 'string') {
+        throw new HttpError(400, 'img 必须是字符串');
+      } else if (!isValidImageReference(rawImg)) {
         throw new HttpError(400, 'img 必须是 http(s) 图片地址、/uploads 路径或 data:image 图片');
+      } else {
+        data.img = rawImg;
       }
     }
 
@@ -299,6 +319,8 @@ class CatService {
 
   normalizeCat(cat) {
     const now = new Date().toISOString();
+    const rawImg = String(cat.img || '').trim();
+    const rawImgAlt = String(cat.imgAlt || '').trim();
     const base = {
       id: String(cat.id || this.generateId()),
       name: String(cat.name || '').trim(),
@@ -323,8 +345,8 @@ class CatService {
       isHidden: Boolean(cat.isHidden),
       favorite: String(cat.favorite || '神秘玩具').trim(),
       desc: String(cat.desc || '').trim(),
-      img: String(cat.img || '').trim(),
-      imgAlt: String(cat.imgAlt || cat.img || '').trim(),
+      img: rawImg && isValidImageReference(rawImg) ? rawImg : '',
+      imgAlt: rawImgAlt && isValidImageReference(rawImgAlt) ? rawImgAlt : '',
       likes: clampStat(cat.likes),
       favorites: clampStat(cat.favorites),
       shares: clampStat(cat.shares),
@@ -351,6 +373,9 @@ class CatService {
     const text = String(value || '').trim();
     if (!text) {
       throw new HttpError(400, `${field} 必填`);
+    }
+    if (containsHtmlMarkup(text)) {
+      throw new HttpError(400, '输入包含不允许的 HTML 标记');
     }
     return text.slice(0, 80);
   }
@@ -410,12 +435,35 @@ function validateStatsPayload(payload) {
 }
 
 function isValidImageReference(value) {
-  const text = String(value || '');
-  // http(s) 地址：拒绝引号、尖括号、反斜杠与控制字符，并限制长度
-  if (/^https?:\/\/[^\s"'<>`\\]+$/i.test(text) && text.length <= MAX_HTTP_IMAGE_URL_LENGTH) return true;
-  if (/^\/uploads\/[A-Za-z0-9._-]+$/i.test(text)) return true;
-  if (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(text) && text.length <= MAX_DATA_IMAGE_LENGTH) return true;
-  return false;
+  if (typeof value !== 'string' || value.length === 0) return false;
+  // 拒绝首尾空白、任意空白/控制字符、引号尖括号与反斜杠伪装
+  if (value !== value.trim()) return false;
+  if (/[\u0000-\u001f\u007f-\u009f\s]/.test(value)) return false;
+  if (/["'<>`\\]/.test(value)) return false;
+
+  if (/^data:/i.test(value)) {
+    if (value.length > MAX_DATA_IMAGE_LENGTH) return false;
+    // 仅允许 base64 编码的 png/jpeg/webp，明确拒绝 svg+xml、text/html 等
+    return /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(value);
+  }
+
+  if (value.startsWith('//')) return false;
+
+  if (value.startsWith('/uploads/')) {
+    const filename = value.slice('/uploads/'.length);
+    return filename.length > 0 &&
+      filename.length <= 128 &&
+      /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(filename) &&
+      !filename.includes('..');
+  }
+
+  if (value.length > MAX_HTTP_IMAGE_URL_LENGTH) return false;
+  try {
+    const parsed = new URL(value);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname);
+  } catch (error) {
+    return false;
+  }
 }
 
 module.exports = {
