@@ -89,11 +89,10 @@
         return;
       }
 
-      var userId = currentUser ? currentUser.id : '';
       var userRole = currentUser ? currentUser.role : '';
       listEl.innerHTML = comments.map(function (c) {
         var timeStr = formatTime(c.createdAt);
-        var canDelete = userId === c.userId || userRole === 'admin';
+        var canDelete = c.isOwner === true || userRole === 'admin';
         return '' +
           '<div class="comment-item" id="comment-' + escapeHTML(c.id) + '">' +
             '<div class="comment-avatar">😺</div>' +

@@ -1,6 +1,20 @@
 const express = require('express');
 const { containsHtmlMarkup } = require('../utils/textSanitizer');
 
+/**
+ * 公开评论 DTO：移除内部 userId，按当前登录用户计算 isOwner，
+ * 与猫咪接口隐藏 uploaderId 的防关联策略保持一致。
+ */
+function toPublicComment(comment, viewer) {
+  if (!comment || typeof comment !== 'object') return comment;
+  const { userId, ...rest } = comment;
+  const viewerId = viewer && viewer.id;
+  return {
+    ...rest,
+    isOwner: Boolean(viewerId && userId && viewerId === userId)
+  };
+}
+
 function createCommentsRouter(commentService, auth, options = {}) {
   const router = express.Router();
   const catService = options.catService;
@@ -8,8 +22,9 @@ function createCommentsRouter(commentService, auth, options = {}) {
   const commentGuards = commentLimiter ? [auth.required, commentLimiter] : [auth.required];
 
   // GET /api/cats/:catId/comments
-  router.get('/cats/:catId/comments', (req, res) => {
-    const comments = commentService.getByCatId(req.params.catId);
+  router.get('/cats/:catId/comments', auth.optional, (req, res) => {
+    const comments = commentService.getByCatId(req.params.catId)
+      .map((comment) => toPublicComment(comment, req.user));
     res.json({ success: true, data: comments });
   });
 
@@ -43,7 +58,7 @@ function createCommentsRouter(commentService, auth, options = {}) {
       content: content.trim()
     });
 
-    res.status(201).json({ success: true, data: comment });
+    res.status(201).json({ success: true, data: toPublicComment(comment, req.user) });
   });
 
   // DELETE /api/comments/:commentId
@@ -52,8 +67,12 @@ function createCommentsRouter(commentService, auth, options = {}) {
       commentService.delete(req.params.commentId, req.user.id, req.user.role);
       res.json({ success: true });
     } catch (error) {
-      const status = error.status || 500;
-      res.status(status).json({ success: false, message: error.message });
+      if (error.status) {
+        res.status(error.status).json({ success: false, message: error.message });
+      } else {
+        console.error(error);
+        res.status(500).json({ success: false, message: '删除评论失败' });
+      }
     }
   });
 
