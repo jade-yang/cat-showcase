@@ -98,11 +98,12 @@ class UserService {
       const emailLower = email.toLowerCase().trim();
       const userLower = username.toLowerCase().trim();
 
-      if (users.some(u => u.email.toLowerCase() === emailLower)) {
-        throw new HttpError(400, '该邮箱已被注册');
-      }
-      if (users.some(u => u.username.toLowerCase() === userLower)) {
-        throw new HttpError(400, '该用户名已被使用');
+      // 邮箱与用户名冲突返回完全一致的文案，避免注册接口泄露具体哪个字段已被占用
+      if (
+        users.some(u => u.email.toLowerCase() === emailLower) ||
+        users.some(u => u.username.toLowerCase() === userLower)
+      ) {
+        throw new HttpError(400, '该账号已存在，请更换后重试');
       }
 
       const now = new Date().toISOString();
