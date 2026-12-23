@@ -237,8 +237,9 @@ describe('P2 security hardening', () => {
     })));
     assert.ok(results.every(({ response }) => response.status === 200));
 
+    // 新语义：同一用户对同一只猫只计 1 次，并发 10 次请求也只能增加 1
     const detail = await request('/api/cats/cat-p2');
-    assert.equal(detail.body.data.likes, 10);
+    assert.equal(detail.body.data.likes, 1);
 
     const leftovers = fs.readdirSync(tempDir).filter((name) => name.endsWith('.tmp'));
     assert.deepEqual(leftovers, []);

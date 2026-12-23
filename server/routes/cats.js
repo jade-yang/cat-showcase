@@ -65,13 +65,21 @@ function createCatsRouter(catService, auth, options = {}) {
 
   // 互动数据（点赞/收藏/浏览/分享）只接受登录用户写入，并受频次限制
   router.patch('/:id/stats', ...statsGuards, (req, res) => {
-    const cat = catService.patchStats(req.params.id, req.body);
+    const cat = catService.patchStats(req.params.id, req.body, req.user.id);
     res.json({ success: true, data: toPublicCat(cat, req.user) });
   });
 
   // PATCH /:id/share - increment shares and update growth
   router.patch('/:id/share', ...statsGuards, (req, res) => {
-    const cat = catService.patchStats(req.params.id, { shares: 1 });
+    const body = req.body;
+    const hasUnexpectedBody = body !== undefined && body !== null && !(
+      typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length === 0
+    );
+    if (hasUnexpectedBody) {
+      res.status(400).json({ success: false, message: '分享接口不接受额外参数' });
+      return;
+    }
+    const cat = catService.patchStats(req.params.id, { shares: 1 }, req.user.id);
     res.json({ success: true, data: toPublicCat(cat, req.user) });
   });
 

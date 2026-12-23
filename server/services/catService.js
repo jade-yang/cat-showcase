@@ -4,6 +4,7 @@ const path = require('node:path');
 const { applyGrowth } = require('../utils/growth');
 const { withFileLock } = require('../utils/fileLock');
 const { paginateList } = require('../utils/pagination');
+const { InteractionLedger } = require('./interactionLedger');
 
 const EDITABLE_FIELDS = ['name', 'breed', 'age', 'traits', 'favorite', 'desc', 'img'];
 const STAT_FIELDS = ['likes', 'favorites', 'shares', 'views', 'gameInteractions'];
@@ -12,7 +13,6 @@ const MAX_TRAITS = 12;
 const MAX_TRAIT_LENGTH = 40;
 const MAX_HTTP_IMAGE_URL_LENGTH = 2048;
 const MAX_DATA_IMAGE_LENGTH = Math.floor(1.5 * 1024 * 1024);
-const MAX_STAT_DELTA = 5;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -22,9 +22,12 @@ class HttpError extends Error {
 }
 
 class CatService {
-  constructor({ dataFile, seedData = [] }) {
+  constructor({ dataFile, seedData = [], interactionsFile }) {
     this.dataFile = dataFile;
     this.seedData = seedData;
+    this.ledger = new InteractionLedger({
+      dataFile: interactionsFile || path.join(path.dirname(dataFile), 'interactions.json')
+    });
     // 读缓存：以文件 stat(mtime+ctime+size) 为键，未变更时直接返回内存副本，
     // 避免每次请求都全量读盘 + JSON.parse + normalizeCat（含 growth 计算）。
     // 外部直接改文件（测试、管理员手动编辑）会改变 stat，下次读自动失效重载。
@@ -211,44 +214,31 @@ class CatService {
     });
   }
 
-  patchStats(id, payload) {
-    return withFileLock(this.dataFile, () => this.applyStatsPatch(id, payload));
-  }
-
-  applyStatsPatch(id, payload) {
-    const increments = {};
-    Object.keys(payload || {}).forEach((field) => {
-      if (STAT_FIELDS.includes(field)) {
-        const value = Number(payload[field]);
-        if (!Number.isFinite(value) || !Number.isInteger(value)) {
-          throw new HttpError(400, `${field} 必须是整数`);
-        }
-        // 单次增量设上限，防止一次请求把互动数据灌爆或清零；取消收藏是唯一合法的负增量
-        if (value > MAX_STAT_DELTA || value < 0 && !(field === 'favorites' && value === -1)) {
-          throw new HttpError(400, `${field} 单次调整幅度超出允许范围`);
-        }
-        increments[field] = value;
+  patchStats(id, payload, userId) {
+    return withFileLock(this.dataFile, () => {
+      const increments = validateStatsPayload(payload);
+      if (!userId) {
+        throw new HttpError(401, '请先登录');
       }
+      const cats = this.readCats();
+      const index = cats.findIndex((cat) => cat.id === id);
+      if (index === -1) {
+        throw new HttpError(404, '猫咪不存在');
+      }
+      // 先做用户维度去重，只有真正生效的增量才写入聚合计数与 EXP
+      const applied = this.ledger.apply(id, userId, increments);
+      if (Object.keys(applied).length === 0) {
+        return cats[index];
+      }
+      const next = { ...cats[index] };
+      Object.entries(applied).forEach(([field, value]) => {
+        next[field] = Math.max(0, Number(next[field] || 0) + value);
+      });
+      next.updatedAt = new Date().toISOString();
+      cats[index] = this.normalizeCat(next);
+      this.writeCats(cats);
+      return cats[index];
     });
-
-    if (Object.keys(increments).length === 0) {
-      throw new HttpError(400, '没有可更新的互动数据');
-    }
-
-    const cats = this.readCats();
-    const index = cats.findIndex((cat) => cat.id === id);
-    if (index === -1) {
-      throw new HttpError(404, '猫咪不存在');
-    }
-
-    const next = { ...cats[index] };
-    Object.entries(increments).forEach(([field, value]) => {
-      next[field] = Math.max(0, Number(next[field] || 0) + value);
-    });
-    next.updatedAt = new Date().toISOString();
-    cats[index] = this.normalizeCat(next);
-    this.writeCats(cats);
-    return cats[index];
   }
 
   validatePayload(payload, { partial }) {
@@ -378,6 +368,45 @@ function clampStat(value) {
 
 function isIsoLike(value) {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
+}
+
+/**
+ * 严格校验互动增量：
+ * - 仅允许 STAT_FIELDS 中的字段，未知字段（含 exp/level/title/growth* 等）一律 400；
+ * - 数值必须是严格的整数类型（拒绝字符串、布尔、浮点、NaN、Infinity、null、数组、对象）；
+ * - 除 favorites 允许 -1（取消收藏）外，其余字段只允许 +1；
+ * - 全量校验通过后才返回增量，确保不会产生部分写入。
+ */
+function validateStatsPayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new HttpError(400, '互动数据格式不正确');
+  }
+  const keys = Object.keys(payload);
+  if (keys.length === 0) {
+    throw new HttpError(400, '没有可更新的互动数据');
+  }
+  const increments = {};
+  keys.forEach((field) => {
+    if (!STAT_FIELDS.includes(field)) {
+      throw new HttpError(400, `不支持的互动字段: ${field}`);
+    }
+    const value = payload[field];
+    if (typeof value !== 'number' || !Number.isInteger(value)) {
+      throw new HttpError(400, `${field} 必须是整数`);
+    }
+    if (field === 'favorites') {
+      if (value !== 1 && value !== -1) {
+        throw new HttpError(400, 'favorites 仅支持 1 或 -1');
+      }
+      increments[field] = value;
+      return;
+    }
+    if (value !== 1) {
+      throw new HttpError(400, `${field} 仅支持 +1`);
+    }
+    increments[field] = 1;
+  });
+  return increments;
 }
 
 function isValidImageReference(value) {

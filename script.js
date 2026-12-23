@@ -1871,7 +1871,7 @@ function startRandomEvents() {
         toast.classList.add('show');
         startCountdown();
 
-        const updated = await updateCatStats(randomCat.id, { views: Math.floor(Math.random() * 5) + 1 }, { silent: true });
+        const updated = await updateCatStats(randomCat.id, { views: 1 }, { silent: true });
         if (updated && currentEventCatId === updated.id) {
             refreshCatCard(updated);
             renderDashboard();
